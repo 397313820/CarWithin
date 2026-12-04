@@ -779,7 +779,8 @@ final class NativeReceiver {
             if state.media == nil {
                 let media = CarPlayMediaSession(queue: queue, secret: secret, peerAddress: state.peerAddress,
                                                 audioEnabled: configuration.audioEnabled, hevc: configuration.videoCodec == .h265,
-                                                verifiedStreams: usesKoveVideoLifecycle ? state.verifiedStreams : nil)
+                                                verifiedStreams: usesKoveVideoLifecycle ? state.verifiedStreams : nil,
+                                                tracksOpeningPicture: configuration.ninebotAddress != nil)
                 media.onLog = { [weak self] in self?.log($0) }
                 if configuration.motorcycleProfile?.transport == .kove450RRH264 {
                     let run = generation

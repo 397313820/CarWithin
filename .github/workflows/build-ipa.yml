@@ -1,0 +1,87 @@
+name: build-unsigned-ipa
+
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "PRODUCT_BUNDLE_IDENTIFIER（公开构建必须是 com.hanlinzhou.SameDeviceCarPlayPoC）"
+        required: false
+        default: "com.hanlinzhou.SameDeviceCarPlayPoC"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 显示工具版本
+        run: |
+          xcodebuild -version
+          xcode-select -p
+          python3 --version
+
+      - name: 生成 Xcode 工程
+        env:
+          TDS_BUNDLE_IDENTIFIER: ${{ inputs.bundle_id }}
+        run: python3 Tools/generate_project.py
+
+      # 关键：不接管道截断，完整保留 xcodebuild 输出；pipefail 保证失败能被识别
+      - name: 编译（CODE_SIGNING_ALLOWED=NO）
+        env:
+          TDS_BUNDLE_IDENTIFIER: ${{ inputs.bundle_id }}
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project TDSCarKit.xcodeproj \
+            -scheme TDSCarKit \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PRODUCT_BUNDLE_IDENTIFIER="${{ inputs.bundle_id }}" \
+            -derivedDataPath build/source \
+            build 2>&1 | tee build.log
+          echo "=== 构建产物 ==="
+          find build/source/Build/Products -maxdepth 2 -name "*.app" -type d
+
+      - name: 上传编译日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: 打包 ipa 结构
+        run: |
+          set -euo pipefail
+          APP_DIR=$(find build/source/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -1)
+          if [ -z "$APP_DIR" ]; then echo "::error::找不到 .app 产物"; exit 1; fi
+          echo "app: $APP_DIR"
+          ls -la "$APP_DIR"
+          rm -rf Payload && mkdir -p Payload
+          ditto "$APP_DIR" "Payload/$(basename "$APP_DIR")"
+          APP_NAME=$(basename "$APP_DIR")
+          if [ ! -f "Payload/$APP_NAME/Info.plist" ]; then
+            echo "::error::产物缺 Info.plist，构建不完整（编译阶段其实失败了）"
+            exit 1
+          fi
+          echo "--- Info.plist ---"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "Payload/$APP_NAME/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/$APP_NAME/Info.plist"
+          zip -qry CarWithin-125la-autostart-unsigned.ipa Payload
+          ls -lh CarWithin-125la-autostart-unsigned.ipa
+
+      - name: 上传 ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-125la-autostart-unsigned
+          path: CarWithin-125la-autostart-unsigned.ipa
+          retention-days: 14

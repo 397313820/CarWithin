@@ -1,6 +1,3 @@
-#if os(iOS) && !targetEnvironment(macCatalyst)
-import ActivityKit
-#endif
 import UIKit
 import SwiftUI
 import Combine
@@ -508,88 +505,10 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private static let authorURL = URL(string: "https://v.douyin.com/x64M2NbYj0A/")!
     private var lines: [String] = []
     private var launchedTransportTest = false
-    private enum ProjectionCommand { case start, stop }
-    private var pendingProjectionCommand: ProjectionCommand?
-    #if os(iOS) && !targetEnvironment(macCatalyst)
-    private var projectionActivity: (any Sendable)?
-    private var projectionActivityTask: Task<Void, Never>?
-    private var projectionLastPhase: String?
-    #endif
-
-    func handleProjectionURL(_ url: URL) {
-        guard url.scheme?.lowercased() == "carwithin",
-              url.path.isEmpty, url.query == nil, url.fragment == nil,
-              url.user == nil, url.password == nil, url.port == nil else { return }
-        switch url.host?.lowercased() {
-        case "start": pendingProjectionCommand = .start
-        case "stop": pendingProjectionCommand = .stop
-        default: return
-        }
-        runPendingProjectionCommand()
-    }
-
-    private func runPendingProjectionCommand() {
-        guard isViewLoaded, view.window != nil,
-              view.window?.windowScene?.activationState == .foregroundActive,
-              let command = pendingProjectionCommand else { return }
-        pendingProjectionCommand = nil
-        switch command {
-        case .start:
-            guard !running, !waitingForNetwork else { return }
-            if presentedViewController != nil { dismiss(animated: false) }
-            instrumentAutoStartSuppressed = nil
-            modeControl.selectedSegmentIndex = 1
-            modeChanged()
-            toggleReceiver()
-            if !running, !waitingForNetwork { endProjectionActivity() }
-        case .stop:
-            pendingRestartReason = nil
-            stop()
-        }
-    }
-
-    private func updateProjectionActivity(_ phase: String) {
-        #if os(iOS) && !targetEnvironment(macCatalyst)
-        guard #available(iOS 16.2, *),
-              let newPhase = ProjectionActivity.Phase(rawValue: phase),
-              projectionLastPhase != phase else { return }
-        let state = ProjectionActivity.ContentState(phase: newPhase)
-        if let activity = projectionActivity as? Activity<ProjectionActivity> {
-            projectionLastPhase = phase
-            projectionActivityTask?.cancel()
-            projectionActivityTask = Task {
-                guard !Task.isCancelled else { return }
-                await activity.update(ActivityContent(state: state, staleDate: nil))
-            }
-        } else if UIApplication.shared.applicationState == .active, ActivityAuthorizationInfo().areActivitiesEnabled {
-            let attributes = ProjectionActivity(output: headUnitOutput.selectedTitle, startedAt: .now)
-            do {
-                projectionActivity = try Activity.request(attributes: attributes, content: ActivityContent(state: state, staleDate: nil))
-                projectionLastPhase = phase
-            } catch {
-                log("CarWithin Live Activity: " + error.localizedDescription)
-                projectionLastPhase = phase
-            }
-        }
-        #endif
-    }
-
-    private func endProjectionActivity() {
-        #if os(iOS) && !targetEnvironment(macCatalyst)
-        projectionLastPhase = nil
-        projectionActivityTask?.cancel()
-        projectionActivityTask = nil
-        if #available(iOS 16.2, *), let activity = projectionActivity as? Activity<ProjectionActivity> {
-            projectionActivity = nil
-            Task { await activity.end(nil, dismissalPolicy: .immediate) }
-        }
-        #endif
-    }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         if !running { modeChanged() }
-        runPendingProjectionCommand()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.checkForUpdates(manual: false)
         }
@@ -1989,14 +1908,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             startButton.setTitle(CWL("停止 CarPlay"), for: .normal)
             startButton.configuration?.image = UIImage(systemName: "stop.fill")
             statusLabel.text = CWL("正在启动本机 CarPlay…")
-            updateProjectionActivity(restartingAutomatically ? "reconnecting" : "connecting")
             UIApplication.shared.isIdleTimerDisabled = true
             let startupID = UUID()
             localStartupID = startupID
-            receiver.onProjectionVideoReady = { [weak self] in
-                guard let self, self.running, self.localStartupID == startupID else { return }
-                self.updateProjectionActivity("video")
-            }
             receiver.onListening = { [weak self] port in
                 guard let self, self.running, self.localStartupID == startupID else { return }
                 var live = config; live.port = port
@@ -2131,7 +2045,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
 
     private func waitForLocalNetwork(waitingForVehicle: Bool) {
-        updateProjectionActivity("connecting")
         waitingForNetwork = true
         modeControl.isEnabled = false
         setEditing(false)
@@ -2153,7 +2066,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                     self.restartingAutomatically = self.networkRestartCount > 0
                     self.toggleReceiver()
                     self.restartingAutomatically = false
-                    if !self.running, !self.waitingForNetwork { self.endProjectionActivity() }
                     return
                 }
                 candidate = address
@@ -2191,9 +2103,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
     }
 
-    private func stop(keepVehicleNavigation: Bool = false, preservingBackgroundAudio: Bool = false,
-                      preservingProjectionActivity: Bool = false) {
-        if !preservingProjectionActivity { endProjectionActivity() }
+    private func stop(keepVehicleNavigation: Bool = false, preservingBackgroundAudio: Bool = false) {
         if !keepVehicleNavigation { stopVehicleProjection() }
         instrumentAutoStartGeneration = UUID()
         instrumentAutoStartSuppressed = instrumentAutoStartEndpoint()?.key
@@ -2201,7 +2111,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             antBMS.setReceiving(false)
         }
         localStartupID = nil
-        receiver.onProjectionVideoReady = nil
         networkStartupTask?.cancel()
         networkStartupTask = nil
         waitingForNetwork = false
@@ -2269,7 +2178,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     private var supportsInstrumentAutoStart: Bool {
         outputMode.cfmoto || isZeehoAutoStartOutput || outputMode == .tailing ||
-            outputMode.ninebotMode != nil || outputMode == .shouqu
+            outputMode.ninebotMode != nil || outputMode == .shouqu ||
+            outputMode == .sundiroNS125LA
     }
     private func instrumentAutoStartEndpoint() -> (local: String, targets: [String], key: String, phoneType: PxcAutoStartProbe.PhoneType, ninebot: NinebotOutput.Mode?, shouqu: Bool)? {
         let ninebot = outputMode.ninebotMode
@@ -2280,7 +2190,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         switch outputMode {
         case .tailing: field = tailingAddressField
         case .ninebot, .ninebotSeven, .ninebot43: field = activeNinebotAddressField
-        case .shouqu: field = motorcycleAddressField
+        case .shouqu, .sundiroNS125LA: field = motorcycleAddressField
         default: field = outputMode.cfmoto ? cfmotoAddressField : activeZeehoAddressField
         }
         let typed = field.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -2294,7 +2204,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         guard !targets.isEmpty else { return nil }
         return (local, targets, "\(outputMode.rawValue):\(local):\(targets.joined(separator: ","))",
-                outputMode.cfmoto ? .android : .iOS, ninebot, shouqu)
+                outputMode.cfmoto || outputMode == .sundiroNS125LA ? .android : .iOS, ninebot, shouqu)
     }
     @objc private func instrumentAutoStartChanged(_ sender: UISwitch) {
         let enabled = sender.isOn
@@ -2445,7 +2355,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     @objc private func becameActive() {
         refreshNetworkAddresses()
-        runPendingProjectionCommand()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.checkForUpdates(manual: false)
         }
@@ -2541,9 +2450,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         log(CWL("自动重启 CarPlay：{1}", [String(describing: reason)]))
         let keepScreen = reportedScreen, keepViewer = primaryViewer, level = lightLevel, count = autoRestarts
         let recoveryOutput = outputMode
-        updateProjectionActivity("reconnecting")
-        stop(keepVehicleNavigation: recoveringNinebot, preservingBackgroundAudio: preservingBackgroundAudio,
-             preservingProjectionActivity: true)
+        stop(keepVehicleNavigation: recoveringNinebot, preservingBackgroundAudio: preservingBackgroundAudio)
         let restartID = UUID()
         localStartupID = restartID
         if preservingBackgroundAudio && !recoveringNinebot { log(CWL("浏览器已连回，保留后台保持并尝试恢复 CarPlay")) }
@@ -2553,7 +2460,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             if (preservingBackgroundAudio || recoveringNinebot), self.outputMode != recoveryOutput {
                 if recoveringNinebot { self.stopVehicleProjection() }
                 self.keepAlive.stop()
-                self.endProjectionActivity()
                 return
             }
             self.reportedScreen = keepScreen; self.primaryViewer = keepViewer
@@ -2561,7 +2467,6 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             self.restartingAutomatically = true
             self.toggleReceiver()
             self.restartingAutomatically = false
-            if !self.running, !self.waitingForNetwork { self.endProjectionActivity() }
             guard preservingBackgroundAudio || recoveringNinebot else { return }
             guard self.running, let attemptID = self.localStartupID, attemptID != restartID else {
                 if !self.waitingForNetwork { self.keepAlive.stop() }
@@ -3816,11 +3721,6 @@ extension ReceiverViewController {
                 ? CWL("没有画面时，保持 CarWithin 运行，再到九号出行开启投屏导航。仪表出画后，可尝试从多任务界面划掉九号出行；若仪表随之退出投屏，则该型号需要保留官方会话。")
                 : CWL("九号出行必须保留在后台，不能从多任务界面划掉。切换 App 前请打开「锁屏与后台继续运行」。")
             var instructions: [SettingsRow] = []
-            if UIDevice.current.userInterfaceIdiom == .phone {
-                instructions.append(.page(CWL("连接车辆蓝牙时打开 App"), icon: ("bolt.circle", .systemBlue)) { [unowned self] in
-                    self.bikeLaunchAutomationPage()
-                })
-            }
             if offersNinebotVehicleAutoWake {
                 instructions.append(.control(CWL("九号蓝牙自动唤醒"), icon: ("antenna.radiowaves.left.and.right", .systemBlue), ninebotVehicleAutoWakeSwitch))
                 if supportsNinebotVehicle {
@@ -3864,35 +3764,6 @@ extension ReceiverViewController {
                 })
             }
             return [SettingsSection(profile.title, footer: profile.instructions, rows)]
-        }
-    }
-
-    private func bikeLaunchAutomationPage() -> SettingsPageController {
-        page(CWL("连接车辆蓝牙时打开 App")) { [unowned self] in
-            [SettingsSection(footer: CWL("iPhone 锁定时，系统可能要求先解锁。需要自动投屏时，请在输出设置中启用「检测到仪表后自动启动」。"), [
-                .guide(CWL("选择车辆蓝牙"), icon: ("antenna.radiowaves.left.and.right", .systemBlue),
-                       CWL("在「快捷指令」的「自动化」中轻点 +，选择「蓝牙」，再选择自己的车辆和连接时触发。")),
-                .guide(CWL("添加打开 App 的操作"), icon: ("app", .systemIndigo),
-                       CWL("在 iOS 17 或更高版本上选择「立即运行」。添加「打开 CarWithin」操作并保存。在 iOS 16 上，连接后轻点通知确认运行。")),
-                .guide(CWL("找不到车辆蓝牙时"), icon: ("wifi", .systemBlue),
-                       CWL("如果车辆没有出现在快捷指令的蓝牙列表中，可将触发条件改为「无线局域网」，选择加入自己仪表的 Wi-Fi 时运行。")),
-                .externalLink(CWL("打开快捷指令"), icon: ("arrow.up.forward.app", .systemIndigo)) { [weak self] in
-                    self?.openShortcutsForBikeLaunch()
-                }
-            ])]
-        }
-    }
-
-    private func openShortcutsForBikeLaunch() {
-        guard let navigation = settingsNavigation else { return }
-        UIApplication.shared.open(URL(string: "shortcuts://")!) { [weak self, weak navigation] opened in
-            guard let self, let navigation, self.settingsNavigation === navigation else { return }
-            if opened {
-                // A subsequent foreground launch can now run the usual dashboard detection.
-                navigation.dismiss(animated: false) { self.settingsDismissed() }
-            } else {
-                self.alert(CWL("无法打开快捷指令"), CWL("请在 iPhone 上安装或打开 Apple 的「快捷指令」，然后在「自动化」中添加车辆。"))
-            }
         }
     }
 

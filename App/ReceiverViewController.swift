@@ -2178,7 +2178,8 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     }
     private var supportsInstrumentAutoStart: Bool {
         outputMode.cfmoto || isZeehoAutoStartOutput || outputMode == .tailing ||
-            outputMode.ninebotMode != nil || outputMode == .shouqu
+            outputMode.ninebotMode != nil || outputMode == .shouqu ||
+            outputMode == .sundiroNS125LA
     }
     private func instrumentAutoStartEndpoint() -> (local: String, targets: [String], key: String, phoneType: PxcAutoStartProbe.PhoneType, ninebot: NinebotOutput.Mode?, shouqu: Bool)? {
         let ninebot = outputMode.ninebotMode
@@ -2189,7 +2190,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         switch outputMode {
         case .tailing: field = tailingAddressField
         case .ninebot, .ninebotSeven, .ninebot43: field = activeNinebotAddressField
-        case .shouqu: field = motorcycleAddressField
+        case .shouqu, .sundiroNS125LA: field = motorcycleAddressField
         default: field = outputMode.cfmoto ? cfmotoAddressField : activeZeehoAddressField
         }
         let typed = field.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -2203,7 +2204,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         guard !targets.isEmpty else { return nil }
         return (local, targets, "\(outputMode.rawValue):\(local):\(targets.joined(separator: ","))",
-                outputMode.cfmoto ? .android : .iOS, ninebot, shouqu)
+                outputMode.cfmoto || outputMode == .sundiroNS125LA ? .android : .iOS, ninebot, shouqu)
     }
     @objc private func instrumentAutoStartChanged(_ sender: UISwitch) {
         let enabled = sender.isOn

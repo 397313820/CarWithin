@@ -1,0 +1,66 @@
+name: build-unsigned-ipa
+
+# 手动触发：仓库 Actions 页面 → 左侧 build-unsigned-ipa → Run workflow
+on:
+  workflow_dispatch:
+    inputs:
+      bundle_id:
+        description: "PRODUCT_BUNDLE_IDENTIFIER（公开构建必须是 com.hanlinzhou.SameDeviceCarPlayPoC；改了会变成另一个 App 并丢失数据）"
+        required: false
+        default: "com.hanlinzhou.SameDeviceCarPlayPoC"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: 显示工具版本
+        run: |
+          xcodebuild -version
+          python3 --version
+
+      - name: 生成 Xcode 工程
+        env:
+          TDS_BUNDLE_IDENTIFIER: ${{ inputs.bundle_id }}
+        run: python3 Tools/generate_project.py
+
+      - name: 编译（CODE_SIGNING_ALLOWED=NO）
+        env:
+          TDS_BUNDLE_IDENTIFIER: ${{ inputs.bundle_id }}
+        run: |
+          xcodebuild \
+            -project TDSCarKit.xcodeproj \
+            -scheme TDSCarKit \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            PRODUCT_BUNDLE_IDENTIFIER="${{ inputs.bundle_id }}" \
+            -derivedDataPath build/source \
+            build | tail -n 60
+
+      - name: 打包 ipa 结构
+        run: |
+          set -euo pipefail
+          APP_DIR=$(find build/source/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -type d | head -1)
+          echo "app: $APP_DIR"
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$APP_DIR" Payload/
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "Payload/$(basename "$APP_DIR")/Info.plist"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "Payload/$(basename "$APP_DIR")/Info.plist"
+          zip -qry CarWithin-125la-autostart-unsigned.ipa Payload
+          ls -lh CarWithin-125la-autostart-unsigned.ipa
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarWithin-125la-autostart-unsigned
+          path: CarWithin-125la-autostart-unsigned.ipa
+          retention-days: 14

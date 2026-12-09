@@ -45,6 +45,7 @@ final class ANTBMSClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelega
     private var lastValidAt: TimeInterval?
     private var retryDelay: TimeInterval = 2
     private var disconnecting: [UUID: TimeInterval] = [:]
+    private var requiresFreshDiscovery = false
     private var foregroundObserver: NSObjectProtocol?
     private var access: BMSAccessStore.Access?
     private(set) var status = "未连接 BMS"
@@ -263,6 +264,12 @@ final class ANTBMSClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelega
             scanRequested=true;beginScan()
             return
         }
+        if requiresFreshDiscovery {
+            scanRequested=true
+            update("正在重新扫描已选择的 \(selectedName)（\(family.shortName)）…", phase: .scanning)
+            beginScan()
+            return
+        }
         let now = ProcessInfo.processInfo.systemUptime
         if let started = disconnecting[id] {
             if family != .ant || now - started < 3 { scheduleReconnect(); return }
@@ -312,6 +319,10 @@ final class ANTBMSClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelega
         discovered[item.identifier]=item
         // The existing 250 ms UI tick batches discovery. Telemetry and reconnects below stay immediate.
         found.record(id: item.identifier, name: name, family: family, rssi: RSSI.intValue)
+        if item.identifier == selectedID, requiresFreshDiscovery {
+            requiresFreshDiscovery = false
+            onLog?("已重新发现已选择的 \(selectedName)，准备建立新的蓝牙连接")
+        }
         let now=ProcessInfo.processInfo.systemUptime
         if let broadcast=BMSXiaohaAdvertisement.sample(name:advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? "", deviceID:item.identifier,
             selectedID:selectedID, family:selectedFamily, acceptingUpdates:automaticReconnect, uptime:now) {
@@ -475,6 +486,11 @@ final class ANTBMSClient: NSObject, CBCentralManagerDelegate, CBPeripheralDelega
     private func failConnection(_ message:String, phase: BMSConnectionPhase = .reconnecting){clearConnection();update(message, phase: phase);scheduleReconnect()}
     private func clearConnection() {
         let previous=peripheral
+        if let previous, previous.identifier == selectedID {
+            requiresFreshDiscovery = true
+            discovered.removeValue(forKey: previous.identifier)
+            onLog?("已清理旧的 \(selectedName) 蓝牙连接，下一次重连将重新扫描设备")
+        }
         peripheral=nil;writer=nil;reader=nil;sample=nil;connectedAt=nil;channelAt=nil;lastValidAt=nil
         links=[];linkIndex = -1;remainingServices=0;writePending=false;sendQueue=[];access=nil
         parser=BMSReadOnlyProtocol(family:.ant)

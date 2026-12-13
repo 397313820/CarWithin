@@ -25,6 +25,13 @@ Settings offers 20, 30, and 60 FPS for local CarLife. Actual rates depend on the
 
 Under Output settings → Display area, adjust and preview the margins for each dashboard model or restore the defaults.
 
+### Experimental profiles in development builds
+
+- **Voge SR250GT Gen 2 Pro, 7-inch**. Select the profile and open the dashboard pairing screen. Scan via Wi-Fi Direct and verify the name (e.g. `VOGE-3AA3`) and MAC address. The default canvas is 1024×608. A rider reported disconnects after roughly two and a half minutes. Long sessions still need testing on the actual dashboard.
+- **ZXMOTO 500RR**. Exit the manufacturer's projection app and join the dashboard Wi-Fi. Select 2025 (default gateway `192.168.13.1`) or 2026 (`192.168.21.1`). Verify the gateway before connecting with the current hotspot. Each model year saves its own gateway. Keep using the existing profile for the 820R.
+
+After a successful CarLife video transfer, these new profiles can retry a dropped session once on the same network route. Test patterns and manual stops do not trigger retries. Please report the model year, dashboard firmware, time to first disconnect and whether projection recovered.
+
 ### New experimental profiles in Android 1.0.11
 
 - Honda NWG150 7-inch, Zeeho AE3/AE3i 5-inch (1600×770), and CFMOTO 800MT-X portrait.

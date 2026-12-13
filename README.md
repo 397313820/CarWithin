@@ -1,86 +1,57 @@
-# CarWithin
+![CarWithin · iOS / Android](docs/images/carwithin-banner.webp)
 
-[English](README.en.md) · **简体中文** · [官网与车型查询](https://www.carwithin.top/)
+[English](README.en.md) · **简体中文** · [官网](https://www.carwithin.top/) · [下载](#下载与安装) · [查车型](#兼容车型与仪表速查) · [快速开始](#快速开始) · [反馈问题](https://github.com/xmz28/CarWithin/issues)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![iOS 1.1.2](https://img.shields.io/badge/iOS-v1.1.2-3366cc)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2) [![Android 1.1.4](https://img.shields.io/badge/Android-v1.1.4-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.4) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
 
-CarWithin 在同一台 iPhone 上启动、显示和触控本机 CarPlay。你可以直接在 iPhone 上用导航、音乐等 CarPlay 应用，也可以把画面送到同一局域网的车机浏览器、平板、电脑、无线 CarLife 车机或兼容的电动车／摩托车仪表。浏览器与 CarLife 接收支持触控回传。
-
-![CarWithin 连接示意图：iPhone 本机显示，也可输出到浏览器、无线 CarLife、兼容仪表或实验性 AirPlay。](docs/images/carwithin-connections-zh.png)
+**CarWithin 让你在手机上使用车载导航和音乐，也能把画面投到兼容的仪表。** iPhone 可直接运行 CarPlay，还能投到浏览器和无线 CarLife 车机。Android 可接收本机 CarLife 画面，支持触控回传和 Wi-Fi Direct 仪表投屏。
 
 ## 下载与安装
 
-**CarWithin 官方下载入口：** 请从本仓库的 [GitHub Releases](https://github.com/xmz28/CarWithin/releases) 或 [项目官网](https://www.carwithin.top/#download) 下载。APK、IPA 和对应源码均以发布页附件为准。
+| 平台 | 安装包 | 版本说明 | 源码 |
+| --- | --- | --- | --- |
+| iOS / iPadOS 16+ | [IPA](https://github.com/xmz28/CarWithin/releases/download/v1.1.2/CarWithin-1.1.2-unsigned.ipa) | [1.1.2 (26)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2) | [tar.gz](https://github.com/xmz28/CarWithin/releases/download/v1.1.2/CarWithin-1.1.2-source.tar.gz) |
+| Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.4/CarWithin-Android-1.1.4.apk) | [1.1.4 (10)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.4) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.4/CarWithin-Android-1.1.4-source.zip) |
 
-[夸克网盘备用下载（Android APK / iOS IPA）](https://pan.quark.cn/s/4672153beb39)
+**iOS** 需自行签名，覆盖安装请沿用原 Bundle ID 和兼容签名。**Android** 需兼容的车联组件，如小米 CarWith 或百度 CarLife+。
+
+[官网下载](https://www.carwithin.top/#download) · [夸克网盘备用下载（Android APK / iOS IPA）](https://pan.quark.cn/s/4672153beb39) · [全部版本](https://github.com/xmz28/CarWithin/releases)
+
+<details>
+<summary>安装、覆盖升级与版本变化</summary>
 
 ### iPhone / iPad
-
-[下载 iOS 1.1.2（构建 26）](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2)
 
 - 在发布页 Assets 下载 `CarWithin-1.1.2-unsigned.ipa`，用你的侧载工具签名并安装。**覆盖更新时请沿用原来的 Bundle ID 和兼容的签名配置**，以保留 Wi-Fi 预设与车辆记录。
 - 最低要求 iOS/iPadOS 16.0（arm64）；iOS 16.x 上的本机 CarPlay、声音和后台行为尚未全面实测。CarWithin 使用 iOS 私有接口，系统升级后可能需要重新验证兼容性。
 
 ### Android
 
-[下载 Android 1.1.4 APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.4/CarWithin-Android-1.1.4.apk) · [发布说明](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.4) · [对应源码](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.4/CarWithin-Android-1.1.4-source.zip) · [Android 安装与仪表兼容说明](android/README.md)
-
 - 最低支持 Android 8.0；同机 CarLife 需要手机具备兼容的车联组件。已安装公开版可在「设置 → 关于 → 检查更新」升级。
 
-## 1.1.2 更新
+**Android 1.1.4** 改进音频恢复、高清转码和九号重连。春风 800MT-X 默认使用流畅竖屏画布。
+
+[![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/latest)
+
+**iOS 1.1.2**
 
 - 新增五羊本田 NWT150 Pro（2025 款）7 寸仪表实验档。
 - 修复五羊本田 NWG150 循环重连，改善无极 250RR 的拉帧积压与花屏问题，并调整春风 800MT-X 竖屏布局。
 - 新增调试模式，可查看、导出和清理诊断日志。修复艳阳 BMS 辅助读取超时后主数据停更。
 - 以往版本见[版本更新记录](CHANGELOG.md)。
 
-## 三步开始
+</details>
 
-```mermaid
-flowchart LR
-    A["1. 签名安装 IPA"] --> B["2. 加入 Wi-Fi 并启动 CarPlay"]
-    B --> C{"3. 选择输出目标"}
-    C -->|"只在手机用"| D["本机 CarPlay（触控 / 全屏 / 画中画）"]
-    C -->|"平板 / 电脑 / 车机网页"| E["浏览器（HTTP 9888 / HTTPS 9889）"]
-    C -->|"车机互联"| F["无线 CarLife / CarLink（实验）"]
-    C -->|"两轮仪表"| G["选择车型档位并连仪表热点"]
-```
-
-| 我想…… | 「设置 → 当前输出」选 | 成功标志 | 对应说明 |
-| --- | --- | --- | --- |
-| 只在 iPhone 上用 | 无需切换 | 主界面显示「正在显示 CarPlay」 | [快速开始](#快速开始) |
-| 投到平板、电脑、车机浏览器 | 浏览器 | 网页出画并可触控 | [浏览器的 HTTP、HTTPS 与声音](#浏览器的-httphttps-与声音) |
-| 投到无线 CarLife 车机 | CarLife | 车机出画并可触控 | [其他输出方式](#其他输出方式) |
-| 投到电动车 / 摩托车仪表 | 对应车型档位 | 仪表出画，连接卡片显示正在投屏 | [兼容车型与仪表速查](#兼容车型与仪表速查) |
-
-> 任何模式都要求运行 CarWithin 的 iPhone **先加入一个 Wi-Fi**（无需互联网；仪表投屏通常直接连仪表自身发出的 Wi-Fi 热点）。
-
-## 快速开始
-
-1. **在 iPhone 上用 CarPlay**：打开 CarWithin，在「Wi-Fi 与网络」保存当前 Wi-Fi 名称与密码（开放网络可勾选无密码；多网络可在「Wi-Fi 预设」一键切换），点「启动 CarPlay」。出画后可直接触控或切换全屏。
-2. **用另一台设备浏览器接收**：在「设置 → 当前输出」选「浏览器」，在「输出设置」打开「局域网接收页」。两台设备接入同一 Wi-Fi，启动 CarPlay 后在接收端浏览器访问 App 显示的 HTTP 地址（本机 Safari 也可点「在本机浏览器打开」）。
-3. **后台与锁屏继续运行**：在 iPhone 系统「设置 → 通用 → CarPlay → CarWithin」开启「锁定时允许 CarPlay」。设置首页「后台与画中画」默认在离开 App 时自动开启画中画；也支持通过系统「快捷指令」启停投屏。
-4. **停止共享**：局域网接收页目前没有登录校验，能访问该地址的设备均可观看与触控；请仅在可信网络使用，用完及时停止 CarPlay。
-
-## 浏览器的 HTTP、HTTPS 与声音
-
-| 方式 | 适用场景 | 默认端口 |
-| --- | --- | --- |
-| HTTP | 首次连接、排查网络，或浏览器使用 MSE 兼容播放 | `9888` |
-| HTTPS | 浏览器支持 WebCodecs，希望获得更低画面延迟 | `9889` |
-
-- **配置低延迟 HTTPS**：先在**接收设备**打开 HTTP 接收页，点击「配置 HTTPS」，核对 iPhone 日志中的证书指纹后按页面引导安装并信任本地根证书（iOS 描述文件需在「证书信任设置」开启完全信任，Android 安装为 CA 证书）。需要使用 `sslip.io` 或 `DuckDNS` + 外部 P12 证书时，详见 [HTTPS 地址与证书配置](HTTPS-SETUP.md)。
-- **声音输出**：「由 iPhone 输出」（默认）走手机扬声器或已连接的车机／耳机蓝牙；「随画面传输（Wi-Fi）」在设置切换并重启 CarPlay 后由浏览器播放伴音（若被浏览器拦截自动播放，点网页「开启声音」；通话和 Siri 仍留在 iPhone）。
-- **画面与车辆按钮**：默认「跟随车机」按首个连接浏览器窗口自动匹配分辨率；若车机拉伸、黑屏或卡顿，可在「设置 → 画面」改用固定分辨率、30 FPS 和 H.264，也可按输出单独调整「CarPlay 显示区域」边距。在「设置 → 车辆名称与按钮」可自定义主屏车辆图标（全屏时点该图标可退出）。
-
-## 其他输出方式
-
-- **无线 CarLife**：车机与 iPhone 连同一 Wi-Fi → CarWithin 选 `CarLife`（IP 留空自动发现） → 打开车机 CarLife → 启动本机 CarPlay。支持画面（最高 H.264 1080p@30）与触控，声音走蓝牙。
-- **CarLink（实验）**：适用于在当前 Wi-Fi 开放 ICCOA CarLink 会话的车机，按提示输入车机六位配对码；详见 [CarLink 直连与构建说明](docs/carlink-direct.md)。
-- **AirPlay（实验）**：选择 `AirPlay` 启动并等待画面就绪后，在主界面连接卡片点 AirPlay 图标选择同网接收端（画面有缓冲，操作和声音留在 iPhone；启动重连可能失败，停止后接收端可能保留末帧）。
-- **多品牌 BMS 电池卡片（可选）**：在「设置 → 电池与 BMS」开启并明确选择蓝牙保护板／电量计（默认关闭，严格只读，5 秒无新数据自动隐藏旧值）。卡片显示在本机预览中，也可合成到九号 4.3／5／7 寸与已支持的极核仪表视频流，或显示于实时活动。详见 [ANT BMS 显示说明](docs/ant-bms-display.md) 与 [多品牌 BMS 说明](docs/multibrand-bms.md)。
+![CarWithin 连接示意图：iPhone 本机显示，也可输出到浏览器、无线 CarLife、兼容仪表或实验性 AirPlay。](docs/images/carwithin-connections-zh.png)
 
 ## 兼容车型与仪表速查
+
+**[按品牌和型号查仪表](https://www.carwithin.top/#compatibility)** · [iOS 车型连接步骤](docs/dashboards/README.md) · [Android 兼容说明](android/README.md)
+
+收录九号、台铃、极核、凯越、本田、春风等品牌的部分车型。请同时核对手机平台、仪表尺寸和固件版本。**实验档还需实车验证或稳定性复测**，同品牌不同车型的结果可能不同。
+
+<details>
+<summary>完整车型表、实测状态与第三方预设</summary>
 
 各车型的完整分步连接顺序、端口说明与限制请见 **[各车型仪表连接步骤与实测说明](docs/dashboards/README.md)**。你也可以在「设置 → 车型预设」导入第三方 `.cwprofile` 预设包（详见 [车型预设包规范](docs/vehicle-presets.md) 与 [`Examples/VehiclePresets`](Examples/VehiclePresets)）。
 
@@ -116,18 +87,143 @@ flowchart LR
 | **外部预设** · 第三方 .cwprofile 车型预设包 | 可扩展 | 复用内置引擎或声明式 TCP/UDP 协议模板（IP：由预设包声明） | 依具体车型预设而定 | `v1.1.1+` | 在「设置 → 车型预设」从文件、GitHub 链接或二维码导入，无需重编译 App，已在九号 5 寸实车验证声明式出画。 [预设包规范](docs/vehicle-presets.md) |
 <!-- END VEHICLE_TABLE -->
 
+</details>
+
+## 快速开始
+
+**iPhone**
+
+1. 加入 Wi-Fi，无需互联网。投到仪表时通常连接仪表热点。
+2. 在「Wi-Fi 与网络」保存网络，点「启动 CarPlay」。
+3. 手机出画后即可触控。要投到其他屏幕，在「设置 → 当前输出」选择目标，按对应说明连接。
+
+**Android** · [安装与兼容说明](android/README.md)
+
+1. 打开手机 Wi-Fi，让仪表进入投屏或互联模式。
+2. 在「当前输出」选择仪表类型，扫描并连接自己的仪表。
+3. 点「启动本机 CarLife」，按车联组件提示操作，再回到 CarWithin 查看画面。
+
+<details>
+<summary>iPhone 输出选择、全屏、画中画和锁屏</summary>
+
+| 我想…… | 「设置 → 当前输出」选 | 成功标志 | 对应说明 |
+| --- | --- | --- | --- |
+| 只在 iPhone 上用 | 无需切换 | 主界面显示「正在显示 CarPlay」 | [快速开始](#快速开始) |
+| 投到平板、电脑、车机浏览器 | 浏览器 | 网页出画并可触控 | [浏览器的 HTTP、HTTPS 与声音](#浏览器的-httphttps-与声音) |
+| 投到无线 CarLife 车机 | CarLife | 车机出画并可触控 | [其他输出方式](#其他输出方式) |
+| 投到电动车 / 摩托车仪表 | 对应车型档位 | 仪表出画，连接卡片显示正在投屏 | [兼容车型与仪表速查](#兼容车型与仪表速查) |
+
+1. **在 iPhone 上用 CarPlay**：打开 CarWithin，在「Wi-Fi 与网络」保存当前 Wi-Fi 名称与密码（开放网络可勾选无密码；多网络可在「Wi-Fi 预设」一键切换），点「启动 CarPlay」。出画后可直接触控或切换全屏。
+2. **用另一台设备浏览器接收**：在「设置 → 当前输出」选「浏览器」，在「输出设置」打开「局域网接收页」。两台设备接入同一 Wi-Fi，启动 CarPlay 后在接收端浏览器访问 App 显示的 HTTP 地址（本机 Safari 也可点「在本机浏览器打开」）。
+3. **后台与锁屏继续运行**：在 iPhone 系统「设置 → 通用 → CarPlay → CarWithin」开启「锁定时允许 CarPlay」。设置首页「后台与画中画」默认在离开 App 时自动开启画中画；也支持通过系统「快捷指令」启停投屏。
+
+</details>
+
+## 实际画面
+
+**iPhone · CarPlay 导航分屏**
+
+<img src="docs/images/carplay-navigation.jpg" width="540" alt="左侧为地图导航，右侧为行程和媒体控制">
+
+<details>
+<summary>Android 实车照片 · 小米 15 与凯越 625X</summary>
+
+以下为调整过帧率的 Android 1.1.0 测试版，照片已遮挡隐私信息。[查看测试环境与限制](docs/625X-test-report-2026-12.md)
+
+<img src="docs/625X-test-images/phone-carlife-848x480-masked.jpg" height="270" alt="手机预览"> <img src="docs/625X-test-images/instrument-carlife-masked.jpg" height="270" alt="仪表实拍">
+
+</details>
+
+## 浏览器的 HTTP、HTTPS 与声音
+
+iPhone 和接收设备连同一 Wi-Fi。在「当前输出」选择浏览器，打开「局域网接收页」并启动 CarPlay。在接收端输入 App 显示的完整 HTTP 地址，即可查看画面并触控。
+
+> **停止共享**：局域网接收页目前没有登录校验，能访问该地址的设备均可观看与触控；请仅在可信网络使用，用完及时停止 CarPlay。
+
+<details>
+<summary>端口、HTTPS 证书、声音与分辨率</summary>
+
+| 方式 | 适用场景 | 默认端口 |
+| --- | --- | --- |
+| HTTP | 首次连接、排查网络，或浏览器使用 MSE 兼容播放 | `9888` |
+| HTTPS | 浏览器支持 WebCodecs，希望获得更低画面延迟 | `9889` |
+
+- **配置低延迟 HTTPS**：先在**接收设备**打开 HTTP 接收页，点击「配置 HTTPS」，核对 iPhone 日志中的证书指纹后按页面引导安装并信任本地根证书（iOS 描述文件需在「证书信任设置」开启完全信任，Android 安装为 CA 证书）。需要使用 `sslip.io` 或 `DuckDNS` + 外部 P12 证书时，详见 [HTTPS 地址与证书配置](HTTPS-SETUP.md)。
+- **声音输出**：「由 iPhone 输出」（默认）走手机扬声器或已连接的车机／耳机蓝牙；「随画面传输（Wi-Fi）」在设置切换并重启 CarPlay 后由浏览器播放伴音（若被浏览器拦截自动播放，点网页「开启声音」；通话和 Siri 仍留在 iPhone）。
+- **画面与车辆按钮**：默认「跟随车机」按首个连接浏览器窗口自动匹配分辨率；若车机拉伸、黑屏或卡顿，可在「设置 → 画面」改用固定分辨率、30 FPS 和 H.264，也可按输出单独调整「CarPlay 显示区域」边距。在「设置 → 车辆名称与按钮」可自定义主屏车辆图标（全屏时点该图标可退出）。
+
+</details>
+
+## 其他输出方式
+
+- **无线 CarLife**：车机与 iPhone 连同一 Wi-Fi → CarWithin 选 `CarLife`（IP 留空自动发现） → 打开车机 CarLife → 启动本机 CarPlay。支持画面（最高 H.264 1080p@30）与触控，声音走蓝牙。
+- **两轮仪表** 请先核对[分车型启动顺序](docs/dashboards/README.md)。
+
+<details>
+<summary>实验性 CarLink、AirPlay 与可选 BMS 电池卡片</summary>
+
+- **CarLink（实验）**：适用于在当前 Wi-Fi 开放 ICCOA CarLink 会话的车机，按提示输入车机六位配对码；详见 [CarLink 直连与构建说明](docs/carlink-direct.md)。
+- **AirPlay（实验）**：选择 `AirPlay` 启动并等待画面就绪后，在主界面连接卡片点 AirPlay 图标选择同网接收端（画面有缓冲，操作和声音留在 iPhone；启动重连可能失败，停止后接收端可能保留末帧）。
+- **多品牌 BMS 电池卡片（可选）**：在「设置 → 电池与 BMS」开启并明确选择蓝牙保护板／电量计（默认关闭，严格只读，5 秒无新数据自动隐藏旧值）。卡片显示在本机预览中，也可合成到九号 4.3／5／7 寸与已支持的极核仪表视频流，或显示于实时活动。详见 [ANT BMS 显示说明](docs/ant-bms-display.md) 与 [多品牌 BMS 说明](docs/multibrand-bms.md)。
+
+</details>
+
 ## 常见问题与检查更新
 
-- **一直停在「正在连接 CarPlay」**：等待约 5 秒后会出现提示；检查所连 Wi-Fi 与保存的名称密码是否一致，可开关一次 iPhone Wi-Fi 后重试。若提示本地网络权限，到系统「设置 → 隐私与安全性 → 本地网络」开启 CarWithin。
-- **网页打不开或连接后黑屏**：确认 CarPlay 已启动且「局域网接收页」已开启，两台设备同网互访，先试 HTTP 地址；黑屏或卡顿时在「设置 → 画面」改用 H.264、固定较低分辨率和 30 FPS，或更换浏览器（出现硬解码器资源不足时重启浏览器）。
-- **网页有画面没声音**：确认已在「设置 → 声音」选「随画面传输（Wi-Fi）」并重启了 CarPlay，点网页上的「开启声音」并检查接收端音量。
-- **仪表不出画面**：确认 iPhone 已连仪表热点、选对车型档位、仪表处于互联页且未被原厂或其他投屏 App 抢占端口；按 [分车型连接步骤](docs/dashboards/README.md) 的启动顺序重试，自动查找失败时在「输出设置」填写仪表真实 IP。
-- **提示 `绑定 …:5012 失败：Address already in use (errno 48)`**：手机本地端口被占用。停止 CarWithin，彻底退出九号出行投屏导航及其他投屏 App，再按「先启动 CarWithin、后开官方 App」重试。
-- **检查更新与反馈问题**：「设置 → 关于 → 检查更新」支持查看更新、下载校验 IPA 并通过系统分享交给签名工具覆盖安装（App 前台空闲每 24 小时自动检查，CarPlay 运行期间自动延后）。反馈可通过「设置 → 反馈与建议」填写[问卷星问卷](https://v.wjx.cn/vm/e5IX6eZ.aspx)或提交 [GitHub Issues](https://github.com/xmz28/CarWithin/issues)，请附设备型号、系统版本、输出方式与「诊断与实验 → 日志」相关片段（提交前自行遮挡无关个人信息）。
+[按现象排障](https://www.carwithin.top/#troubleshoot) · [提交问题](https://github.com/xmz28/CarWithin/issues)
+
+<details>
+<summary>一直停在「正在连接 CarPlay」</summary>
+
+等待约 5 秒后会出现提示；检查所连 Wi-Fi 与保存的名称密码是否一致，可开关一次 iPhone Wi-Fi 后重试。若提示本地网络权限，到系统「设置 → 隐私与安全性 → 本地网络」开启 CarWithin。
+
+</details>
+
+<details>
+<summary>网页打不开或连接后黑屏</summary>
+
+确认 CarPlay 已启动且「局域网接收页」已开启，两台设备同网互访，先试 HTTP 地址；黑屏或卡顿时在「设置 → 画面」改用 H.264、固定较低分辨率和 30 FPS，或更换浏览器（出现硬解码器资源不足时重启浏览器）。
+
+</details>
+
+<details>
+<summary>网页有画面没声音</summary>
+
+确认已在「设置 → 声音」选「随画面传输（Wi-Fi）」并重启了 CarPlay，点网页上的「开启声音」并检查接收端音量。
+
+</details>
+
+<details>
+<summary>仪表不出画面</summary>
+
+确认 iPhone 已连仪表热点、选对车型档位、仪表处于互联页且未被原厂或其他投屏 App 抢占端口；按 [分车型连接步骤](docs/dashboards/README.md) 的启动顺序重试，自动查找失败时在「输出设置」填写仪表真实 IP。
+
+</details>
+
+<details>
+<summary>提示 绑定 …:5012 失败：Address already in use (errno 48)</summary>
+
+手机本地端口被占用。停止 CarWithin，彻底退出九号出行投屏导航及其他投屏 App，再按「先启动 CarWithin、后开官方 App」重试。
+
+</details>
+
+<details>
+<summary>检查更新与反馈问题</summary>
+
+「设置 → 关于 → 检查更新」支持查看更新、下载校验 IPA 并通过系统分享交给签名工具覆盖安装（App 前台空闲每 24 小时自动检查，CarPlay 运行期间自动延后）。反馈可通过「设置 → 反馈与建议」填写[问卷星问卷](https://v.wjx.cn/vm/e5IX6eZ.aspx)或提交 [GitHub Issues](https://github.com/xmz28/CarWithin/issues)，请附设备型号、系统版本、输出方式与「诊断与实验 → 日志」相关片段（提交前自行遮挡无关个人信息）。
+
+</details>
 
 ## 工作原理、贡献者与许可
 
+[源码编译](SOURCE-BUILD.md) · [车型预设](docs/vehicle-presets.md) · [更新协议](UPDATE-PROTOCOL.md)
+
+<details>
+<summary>iPhone 工作原理</summary>
+
 iPhone 通过虚拟配件与本机接收端建立 CarPlay 会话，CarWithin 接收 iOS 生成的音视频并将触控与按键回传系统；网页输出通过 WebSocket 推送 fMP4（MSE）或裸帧（WebCodecs）。源码编译与调试详见 [SOURCE-BUILD.md](SOURCE-BUILD.md)。
+
+</details>
 
 CarWithin 基于 `tds-car-kit`，完整组合程序按 **AGPL-3.0-only** 分发；原有 GPL-3.0-or-later 代码及第三方组件保留各自许可，详见 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)。CarLife 实现移植自 [OpenXPlay-Stream](https://github.com/OpenXPlay/OpenXPlay-Stream)（AGPL-3.0-only），协议实现参考了 [PlayPort](https://github.com/youcci/playport)、[DiPlay](https://github.com/shihabal3amri/DiPlay) 与 [xcertplay](https://github.com/shilapi/xcertplay)，并使用 MIT 许可的 [BigInt](https://github.com/attaswift/BigInt)。CarWithin 与 Apple 无官方关联。
 
@@ -162,8 +258,6 @@ CarWithin 最初是我出于兴趣做的小工具。感谢大家分享自己的�
 | [打开支付宝链接](https://qr.alipay.com/fkx16608y1puemmltuocze0) | [查看微信赞赏码大图](docs/support/wechat.png) | [关注作者（抖音）](https://v.douyin.com/x64M2NbYj0A/) |
 
 赞赏完全自愿，下载、使用和更新照常。点个 Star、分享项目或反馈问题，也都是支持。
-
-[关注作者（抖音）](https://v.douyin.com/x64M2NbYj0A/)
 
 Copyright © 2026 xmz28
 

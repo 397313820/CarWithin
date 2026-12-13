@@ -17,6 +17,7 @@ public final class MirrorSession {
         void stats(String message);
         void finished();
         default void finished(String reason) { finished(); }
+        default void acknowledged(long elapsed) {}
         default void transportLost(String reason) { finished(reason); }
     }
     private static final class KcpLinkLost extends IOException {
@@ -129,7 +130,7 @@ public final class MirrorSession {
         thinkerRide = thinker;
         tailing=pxc;
         MediaCodec codec=null;GpuEncoderSurface gpu=null;Bitmap bitmap=null;FileOutputStream saved=null;
-        long[] packets={0},bytes={0};int frames=0,replies=0,counter=0;long lastReply=0;
+        long[] packets={0},bytes={0};int frames=0,replies=0,counter=0;long lastReply=0, lastAckReport=-1000;
         String transportFailure = null;
         try {
             if(stopped)return;
@@ -167,7 +168,7 @@ public final class MirrorSession {
             MediaFormat format=MediaFormat.createVideoFormat("video/avc",width,height);
             format.setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
             format.setInteger(MediaFormat.KEY_BIT_RATE,bitrate);format.setInteger(MediaFormat.KEY_FRAME_RATE,fps);
-            format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1);
+            format.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,profile.rc401()?0:1);
             format.setInteger(MediaFormat.KEY_PRIORITY,0);
             format.setInteger(MediaFormat.KEY_LATENCY,1); // Encoder hint; actual support is device dependent.
             if(Build.VERSION.SDK_INT>=29)format.setInteger(MediaFormat.KEY_MAX_B_FRAMES,0);
@@ -334,7 +335,10 @@ public final class MirrorSession {
                     for(int n=0;n<16;n++) {
                         DatagramPacket ack=new DatagramPacket(new byte[2048],2048);
                         try{video.receive(ack);}catch(SocketTimeoutException e){break;}
-                        kcpRef.input(Arrays.copyOf(ack.getData(),ack.getLength()));
+                        if (kcpRef.input(Arrays.copyOf(ack.getData(),ack.getLength())) == 0 && now-lastAckReport >= 1000) {
+                            listener.acknowledged(now);
+                            lastAckReport=now;
+                        }
                     }
                     kcpRef.update(now);
                     if(kcpRef.getState()<0)throw new KcpLinkLost();
@@ -349,7 +353,7 @@ public final class MirrorSession {
                         try{control.receive(response);}catch(SocketTimeoutException e){break;}
                         byte[] p=Arrays.copyOf(response.getData(),response.getLength());int c=NinebotProtocol.heartbeatReply(p);
                         Long sent=probes.remove(c);
-                        if(sent!=null){replies++;lastReply=now;listener.log("RTCP #"+c+" 回应，往返 "+(SystemClock.elapsedRealtime()-sent)+"ms");}
+                        if(sent!=null){replies++;lastReply=now;listener.acknowledged(now);listener.log("RTCP #"+c+" 回应，往返 "+(SystemClock.elapsedRealtime()-sent)+"ms");}
                         else listener.log("RTCP RX "+p.length+"B "+NinebotProtocol.hex(p,48));
                     }
                 }

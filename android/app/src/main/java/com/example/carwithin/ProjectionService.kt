@@ -30,6 +30,7 @@ private const val DEFAULT_CARLIFE_FPS = 60
 
 internal enum class CarLifeResolutionMode(val title: String, val note: String) {
     INSTRUMENT_PROPORTIONAL("车机等比高清", "默认·按当前仪表比例放大"),
+    INSTRUMENT_SMOOTH("车机等比流畅", "低延迟，800MT-X 推荐"),
     PHONE_PROPORTIONAL("手机等比横屏", "按手机屏幕比例自动适配"),
     HD_1080("1920×1080", "16:9 1080p"),
     HD_900("1600×900", "16:9 超清"),
@@ -38,6 +39,10 @@ internal enum class CarLifeResolutionMode(val title: String, val note: String) {
 }
 
 private val DEFAULT_CARLIFE_RESOLUTION_MODE = CarLifeResolutionMode.INSTRUMENT_PROPORTIONAL
+
+internal fun defaultCarLifeResolutionMode(model: InstrumentModel): CarLifeResolutionMode =
+    if (model == InstrumentModel.CFMOTO_800MTX) CarLifeResolutionMode.INSTRUMENT_SMOOTH
+    else DEFAULT_CARLIFE_RESOLUTION_MODE
 
 internal fun proportionalCanvasSize(
     sourceWidth: Int,
@@ -68,6 +73,14 @@ internal fun resolveCarLifeCanvas(
 ): Pair<Int, Int> = when (mode) {
     CarLifeResolutionMode.PHONE_PROPORTIONAL ->
         proportionalCanvasSize(phoneWidth, phoneHeight, forceLandscape = true)
+    CarLifeResolutionMode.INSTRUMENT_SMOOTH -> {
+        val profile = model.profile
+        if (profile != null) {
+            val maxLong = maxOf(1104, maxOf(profile.width(), profile.height())).coerceAtMost(1920)
+            val maxShort = maxOf(720, minOf(profile.width(), profile.height())).coerceAtMost(1080)
+            proportionalCanvasSize(profile.width(), profile.height(), forceLandscape = false, maxLong = maxLong, maxShort = maxShort)
+        } else proportionalCanvasSize(phoneWidth, phoneHeight, forceLandscape = true, maxLong = 1280, maxShort = 720)
+    }
     CarLifeResolutionMode.INSTRUMENT_PROPORTIONAL -> {
         val profile = model.profile
         if (profile != null) proportionalCanvasSize(profile.width(), profile.height(), forceLandscape = false)
@@ -272,7 +285,7 @@ class ProjectionService : Service() {
     private var browserSizingViewer: String? = null
     private var foreground = false
     private var autoOutput = false
-    private var ninebotRecoveryAttempts = 0
+    private val recovery = NinebotRecovery()
     private var needsVehicleNavigation = false
     private var vehicleNavigationReady = false
     private var canReconnectVehicleWifi = false
@@ -285,9 +298,10 @@ class ProjectionService : Service() {
         val savedName = settings.getString("model", null)
         val savedModel = if (savedName == "PHONE") InstrumentModel.BROWSER
             else InstrumentModel.entries.find { it.name == savedName }
-        val savedResKey = settings.getString("carlife_resolution_mode", null)
-        val savedResMode = CarLifeResolutionMode.entries.find { it.name == savedResKey } ?: DEFAULT_CARLIFE_RESOLUTION_MODE
         val initialModel = savedModel ?: state.value.model
+        val savedResKey = settings.getString("carlife_resolution_mode", null)
+        val savedResMode = CarLifeResolutionMode.entries.find { it.name == savedResKey }
+            ?: defaultCarLifeResolutionMode(initialModel)
         val (phoneW, phoneH) = phoneScreenSize()
         val (canvasW, canvasH) = resolveCarLifeCanvas(savedResMode, initialModel, phoneW, phoneH)
         mutableState.update {
@@ -369,9 +383,12 @@ class ProjectionService : Service() {
         if (state.value.model == model) return
         if (state.value.model.usesThinkerRide) thinkerRideScanner.stop()
         if (state.value.model.usesEasyConnBle) easyConnBleScanner.stop()
-        val (canvasW, canvasH) = resolvedCanvasFor(state.value.resolutionMode, model)
+        val mode = if (settings.getString("carlife_resolution_mode", null) == null) {
+            defaultCarLifeResolutionMode(model)
+        } else state.value.resolutionMode
+        val (canvasW, canvasH) = resolvedCanvasFor(mode, model)
         mutableState.update {
-            it.copy(model = model, resolvedCanvasWidth = canvasW, resolvedCanvasHeight = canvasH,
+            it.copy(model = model, resolutionMode = mode, resolvedCanvasWidth = canvasW, resolvedCanvasHeight = canvasH,
                 peers = emptyList(), connection = "仪表未连接", output = "投屏未开始")
         }
         vehicleBle.useSize(model)
@@ -483,6 +500,19 @@ class ProjectionService : Service() {
         apRoute = false
         route = null
         mutableState.update { it.copy(connected = false, connection = "仪表未连接") }
+    }
+
+    internal fun connectRc401(address: String) {
+        if (state.value.model != InstrumentModel.ZONGSHEN_RC401 || route != null) return
+        val target = Rc401Hotspot.route(this, address)
+        if (target == null) {
+            mutableState.update { it.copy(connection = "请检查本机热点和仪表 IPv4 地址") }
+            return
+        }
+        apRoute = true
+        route = target
+        mutableState.update { it.copy(connected = true, connection = "已选择热点仪表 · $address") }
+        if (autoOutput) startOutput(false)
     }
 
     internal fun connectInstrumentAp() {
@@ -610,7 +640,7 @@ class ProjectionService : Service() {
         if (state.value.testPattern) stopOutput()
         keepRunning()
         autoOutput = withInstrument && state.value.model.isInstrument
-        ninebotRecoveryAttempts = 0
+        recovery.reset()
         needsVehicleNavigation = autoOutput && state.value.model.supportsVehicleBle && vehicleBle.state.value.saved != null
         vehicleNavigationReady = false
         canReconnectVehicleWifi = canReconnect
@@ -634,12 +664,18 @@ class ProjectionService : Service() {
         } else null
         val fullAmap = Build.VERSION.SDK_INT >= 29 &&
             getSharedPreferences("android_navigation", MODE_PRIVATE).getBoolean("full_amap", false)
-        val (preferredWidth, preferredHeight) = if (fullAmap) {
+        val usesPortraitDefault = state.value.model == InstrumentModel.CFMOTO_800MTX
+        val (preferredWidth, preferredHeight) = if (fullAmap || usesPortraitDefault) {
             resolvedCanvasFor(state.value.resolutionMode)
+        } else if (state.value.model == InstrumentModel.ZONGSHEN_RT250) {
+            1280 to 720
         } else {
             InstrumentOutput.WIDTH to InstrumentOutput.HEIGHT
         }
-        val session = CarLifeSession(state.value.fps, browserSize?.first ?: preferredWidth,
+        val effectiveFps = if (state.value.model == InstrumentModel.CFMOTO_800MTX) {
+            state.value.model.profile?.let { minOf(state.value.fps, it.fps()) } ?: state.value.fps
+        } else state.value.fps
+        val session = CarLifeSession(effectiveFps, browserSize?.first ?: preferredWidth,
             browserSize?.second ?: preferredHeight,
             state.value.model == InstrumentModel.BROWSER && state.value.browserSound, host, retryStarterRestart)
         source = session
@@ -734,6 +770,7 @@ class ProjectionService : Service() {
         endVehicleNavigation()
         if (!state.value.testPattern) {
             stopOutput()
+            if (easyConnBleLink != null || state.value.model == InstrumentModel.ZONGSHEN_RC401 && apRoute) disconnect()
             mutableState.update { it.copy(output = "投屏已停止") }
         }
         session.close()
@@ -744,7 +781,12 @@ class ProjectionService : Service() {
 
     internal fun startOutput(testPattern: Boolean) {
         val target = route ?: return
-        if (apRoute) {
+        if (apRoute && state.value.model == InstrumentModel.ZONGSHEN_RC401) {
+            if (Rc401Hotspot.route(this, target.remote().hostAddress.orEmpty()) != target) {
+                disconnect()
+                return
+            }
+        } else if (apRoute) {
             val link = getSystemService(ConnectivityManager::class.java).getLinkProperties(target.network())
             if (link == null || state.value.model.usesThinkerRide && link.linkAddresses.none { it.address == target.local() }) {
                 disconnect()
@@ -804,16 +846,23 @@ class ProjectionService : Service() {
                     }
                 }
             },
+            onAcknowledged = { elapsed ->
+                main.post { if (output === session) recovery.acknowledged(elapsed) }
+            },
             onTransportLost = { reason ->
                 main.post {
                     if (output !== session) return@post
                     val activeSource = source
                     val recover = !testPattern && autoOutput && activeSource != null &&
                         (model == InstrumentModel.NINEBOT_FIVE || model == InstrumentModel.NINEBOT_SEVEN) &&
-                        route == target && ninebotRecoveryAttempts < 5
+                        route == target
                     stopOutput(reason)
                     if (recover) {
-                        val delayMs = (1000L shl ninebotRecoveryAttempts++).coerceAtMost(8000L)
+                        val delayMs = recovery.nextDelay() ?: run {
+                            record("九号连续恢复失败，请检查连接后重新启动投屏")
+                            return@post
+                        }
+                        record("九号传输中断，${delayMs / 1000} 秒后重试")
                         main.postDelayed({
                             if (source === activeSource && autoOutput && route == target &&
                                 state.value.model == model && output == null) {
@@ -824,6 +873,7 @@ class ProjectionService : Service() {
                 }
             },
         )
+        recovery.beginTransport()
         output = session
         if (!testPattern) source?.enableInstrument(true)
         mutableState.update { it.copy(
@@ -836,13 +886,17 @@ class ProjectionService : Service() {
                 else -> "等待 CarLife 画面"
             },
         ) }
-        sender.execute { session.run() }
+        sender.execute {
+            if (profile.rc401()) Rc401Hotspot.withPower(this) { session.run() }
+            else session.run()
+        }
     }
 
     internal fun pauseOutput() {
         autoOutput = false
         endVehicleNavigation()
         stopOutput()
+        if (easyConnBleLink != null) disconnect()
     }
 
     private fun endVehicleNavigation() {
@@ -1057,20 +1111,47 @@ class ProjectionService : Service() {
             android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
             android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
         )
-        return outputs.firstOrNull { it.type in externalTypes }
-            ?: outputs.firstOrNull { it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        val external = outputs.filter { it.type in externalTypes }
+        // With multiple devices respect the system's route instead of guessing from enumeration order.
+        return if (external.isEmpty()) outputs.firstOrNull {
+            it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        } else external.singleOrNull()
     }
 
     private inner class CarLifeSession(fps: Int, requestedWidth: Int, requestedHeight: Int, wifiSound: Boolean,
                                        private val host: LocalCarLifeHost?,
                                        private val retryStarterRestart: Boolean) : CarLifeLink.Callback, H264Decoder.Listener {
         val browserAudio = if (wifiSound) BrowserAudioFeed() else null
-        // Xiaomi CarWith and vivo Jovi InCar (com.vivo.car.networking) both register a loopback AudioMix
-        // on USAGE_MEDIA for the CarLife session, so our replay must opt out and pick a real output.
+        // CarWith routes USAGE_MEDIA to a privileged loopback mix even when capture is disabled.
+        // Its navigation usage stays in the media volume group without feeding the replay back in.
+        private val xiaomi = host == LocalCarLifeHost.XIAOMI
         private val physicalOutput: (() -> android.media.AudioDeviceInfo?)? =
-            if (host == LocalCarLifeHost.XIAOMI || host == LocalCarLifeHost.VIVO_JOVI) ::carWithPhysicalOutput else null
-        private val mediaAudio = CarLifeAudio(browserAudio, navigation = false, excludeFromCapture = physicalOutput != null, physicalOutput = physicalOutput)
-        private val navigationAudio = CarLifeAudio(null, navigation = true, excludeFromCapture = physicalOutput != null, physicalOutput = physicalOutput)
+            if (host == LocalCarLifeHost.VIVO_JOVI || host == LocalCarLifeHost.OPPO) ::carWithPhysicalOutput else null
+        private val excludeFromCapture = xiaomi || physicalOutput != null
+        private val mediaAudio = CarLifeAudio(
+            browserAudio,
+            navigation = false,
+            excludeFromCapture = excludeFromCapture,
+            physicalOutput = physicalOutput,
+            phoneUsage = if (xiaomi) android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE
+                else android.media.AudioAttributes.USAGE_MEDIA,
+        )
+        private val navigationAudio = CarLifeAudio(
+            null, navigation = true, excludeFromCapture = excludeFromCapture, physicalOutput = physicalOutput,
+        )
+
+        private val devices = object : android.media.AudioDeviceCallback() {
+            private fun refresh() {
+                if (source !== this@CarLifeSession || closed) return
+                mediaAudio.refreshRoute()
+                navigationAudio.refreshRoute()
+            }
+            override fun onAudioDevicesAdded(added: Array<out android.media.AudioDeviceInfo>) = refresh()
+            override fun onAudioDevicesRemoved(removed: Array<out android.media.AudioDeviceInfo>) = refresh()
+        }
+        private val routing = if (physicalOutput == null) null else runCatching {
+            getSystemService(android.media.AudioManager::class.java).also { it.registerAudioDeviceCallback(devices, main) }
+        }.getOrNull()
 
         override fun onAudioFormat(navigation: Boolean, rate: Int, channels: Int, format: Int) {
             (if (navigation) navigationAudio else mediaAudio).configure(rate, channels, format)
@@ -1082,7 +1163,11 @@ class ProjectionService : Service() {
 
         override fun onAudioStopped(navigation: Boolean, pause: Boolean) {
             val audio = if (navigation) navigationAudio else mediaAudio
-            if (pause) audio.pause() else audio.reset()
+            when {
+                pause -> audio.pause()
+                navigation -> audio.endPrompt()
+                else -> audio.reset()
+            }
         }
         val link = CarLifeLink(this, requestedWidth, requestedHeight, fps).apply {
             // Xiaomi CarWith announces 4.1 and keeps the media channels closed until the version
@@ -1162,9 +1247,13 @@ class ProjectionService : Service() {
             } else finishSource(this, reason)
         }
         override fun onDecoderReady(width: Int, height: Int) = Unit
-        override fun onDecoderError(message: String) = dispatch {
-            stopOutput("仪表转码失败 · " + message)
-            record(message)
+        override fun onDecoderError(message: String) {
+            val failed = instrumentDecoder
+            dispatch {
+                if (failed !== instrumentDecoder) return@dispatch
+                stopOutput("仪表转码失败 · " + message)
+                record(message)
+            }
         }
 
         override fun onBitmap(bitmap: Bitmap) = preview.update(bitmap)
@@ -1183,7 +1272,11 @@ class ProjectionService : Service() {
         fun enableInstrument(enabled: Boolean) {
             if ((instrumentDecoder != null) == enabled) return
             instrumentDecoder?.release()
-            instrumentDecoder = if (enabled) H264Decoder(this) else null
+            instrumentDecoder = if (enabled) {
+                val profile = state.value.model.profile
+                if (profile != null) H264Decoder(this, profile.width(), profile.height(), profile.fps() + 2)
+                else H264Decoder(this, 960, 960, 30)
+            } else null
             instrumentWaitingForKey = enabled
             preview.clear()
             if (enabled) receiver.execute { requestFrame() }
@@ -1238,6 +1331,7 @@ class ProjectionService : Service() {
         @Synchronized
         fun close() {
             closed = true
+            runCatching { routing?.unregisterAudioDeviceCallback(devices) }
             link.stop()
             mediaAudio.close()
             navigationAudio.close()

@@ -77,6 +77,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     private let httpsStatus = StatusLabel()
     private let portStatus = StatusLabel()
     private let pictureInPictureButton = UIButton(type: .system)
+    private let hondaMirrorButton = UIButton(type: .system)
     private let driveControl = ChoiceMenu(items: [CWL("左舵"), CWL("右舵")])
     private let networkSummary = UILabel()
     private let locationManager = CLLocationManager()
@@ -1111,6 +1112,11 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         fullscreenButton.isHidden = false; pictureInPictureButton.isHidden = false
         videoActions.tag = 8801
         stack.addArrangedSubview(videoActions)
+        hondaMirrorButton.configuration = .bordered()
+        hondaMirrorButton.setTitle(CWL("恢复仪表投屏页"), for: .normal)
+        hondaMirrorButton.addTarget(self, action: #selector(restoreHondaMirror), for: .touchUpInside)
+        hondaMirrorButton.isHidden = true
+        stack.addArrangedSubview(hondaMirrorButton)
         Self.barControls.forEach { controlBar.addArrangedSubview(makeControlButton($0)) }
         controlBar.axis = .horizontal; controlBar.distribution = .fillEqually; controlBar.spacing = 8
         controlBar.isHidden = true
@@ -1195,6 +1201,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
                     self.networkStartupTask?.cancel()
                     self.networkStartupTask = nil
                     self.videoActions.isHidden = false; self.controlBar.isHidden = false
+                    self.hondaMirrorButton.isHidden = self.outputMode != .sundiroNS125LA
                     self.pictureInPictureButton.isHidden = self.pausesLocalPreviewWhenInactive
                     self.log(CWL("视频已送入本机显示层"))
                     if UIDevice.current.userInterfaceIdiom == .pad { self.showFullscreen() }
@@ -1823,6 +1830,23 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         button.setTitle(CWL("已复制"), for: .normal)
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { button.setTitle(CWL("复制"), for: .normal) }
     }
+    @objc private func restoreHondaMirror() {
+        guard running, outputMode == .sundiroNS125LA, hondaMirrorButton.isEnabled else { return }
+        let run = localStartupID
+        hondaMirrorButton.isEnabled = false
+        receiver.requestHondaMirrorPage { [weak self] sent in
+            guard let self, self.running, self.localStartupID == run, self.outputMode == .sundiroNS125LA else { return }
+            let message = sent ? CWL("请求已发送，请查看仪表") : CWL("未能发送，请检查仪表连接")
+            self.hondaMirrorButton.setTitle(message, for: .normal)
+            self.log("NS125LA · " + message)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self, self.localStartupID == run else { return }
+                self.hondaMirrorButton.setTitle(CWL("恢复仪表投屏页"), for: .normal)
+                self.hondaMirrorButton.isEnabled = true
+            }
+        }
+    }
+
     @objc private func startPictureInPicture() {
         if !pictureInPicture.start() { statusLabel.text = CWL("暂时无法开启画中画") }
     }
@@ -2649,6 +2673,9 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
         skippedLocalVideo = false
         videoActions.isHidden = true; controlBar.isHidden = true
+        hondaMirrorButton.isHidden = true
+        hondaMirrorButton.isEnabled = true
+        hondaMirrorButton.setTitle(CWL("恢复仪表投屏页"), for: .normal)
         displayedVideo = false; didRequestImmediatePiP = false
         receiver.onListening = nil; bluetooth.stop(); sameDevice.stop(); controlBrowser.stop(); receiver.stop()
         receiverBrowser.stop()

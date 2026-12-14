@@ -168,6 +168,14 @@ final class NativeReceiver {
         queue.async { [weak self] in self?.zeeho.discardRenderCaches() }
     }
 
+    func requestHondaMirrorPage(completion: @escaping (Bool) -> Void) {
+        queue.async { [weak self] in
+            self?.motorcyclePXC.requestMirrorPage { sent in
+                DispatchQueue.main.async { completion(sent) }
+            }
+        }
+    }
+
     func ninebotNavigationConfirmed() {
         queue.async { [weak self] in self?.ninebot.navigationConfirmed() }
     }

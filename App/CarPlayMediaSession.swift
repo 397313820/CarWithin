@@ -25,6 +25,7 @@ final class CarPlayMediaSession {
     private let queue: DispatchQueue
     private let verifiedStreams: VerifiedMediaStreams?
     private let tracksOpeningPicture: Bool
+    private let useUptimeClock: Bool
     private let secret: SymmetricKey
     private let peerAddress: String
     private var eventListener: MediaTCPListener?
@@ -57,7 +58,9 @@ final class CarPlayMediaSession {
     /// Consumers opt in; existing output transports keep their current stop policies.
     var onVideoSourceState: ((UUID, Bool) -> Void)?
     init(queue: DispatchQueue, secret: SymmetricKey, peerAddress: String, audioEnabled: Bool, hevc: Bool,
-         verifiedStreams: VerifiedMediaStreams? = nil, tracksOpeningPicture: Bool = false) {
+         verifiedStreams: VerifiedMediaStreams? = nil, tracksOpeningPicture: Bool = false,
+         useUptimeClock: Bool = false) {
+        self.useUptimeClock = useUptimeClock
         self.queue = queue; self.secret = secret; self.peerAddress = peerAddress
         self.audioEnabled = audioEnabled; self.hevc = hevc
         self.verifiedStreams = verifiedStreams
@@ -111,7 +114,12 @@ final class CarPlayMediaSession {
             guard eventListener == nil else { throw ProtocolError.malformed(CWL("重复的初始 SETUP")) }
             let timingPort = (values["timingPort"] as? NSNumber)?.intValue ?? 0
             guard (0...65535).contains(timingPort) else { throw ProtocolError.malformed(CWL("时钟同步端口")) }
-            timing = try MediaTiming(queue: queue, peerAddress: peerAddress, peerPort: UInt16(timingPort))
+            timing = try MediaTiming(queue: queue, peerAddress: peerAddress, peerPort: UInt16(timingPort),
+                                     useUptimeClock: useUptimeClock)
+            if useUptimeClock {
+                onLog?("本机 iOS 16 对时采用系统运行时间")
+                timing?.onClockMapped = { [weak self] in self?.onLog?("本机 iOS 16 已完成首次对时") }
+            }
             let listener = try MediaTCPListener(queue: queue, peerAddress: peerAddress); eventListener = listener
             listener.onConnection = { [weak self, weak listener] connection in
                 guard let self else { return }

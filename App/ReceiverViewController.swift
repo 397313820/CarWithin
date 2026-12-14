@@ -2367,7 +2367,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             }
             configureDisplay(&config)
             #if os(iOS) && !targetEnvironment(macCatalyst)
-            if #unavailable(iOS 17.0) { config.tracksLocalOpeningPicture = true }
+            if #unavailable(iOS 17.0) { config.usesLocalIOS16Compatibility = true }
             #endif
             do { try config.validate(requiresWiFiCredentials: requiresWiFiCredentials) } catch {
                 stopVehicleProjection()

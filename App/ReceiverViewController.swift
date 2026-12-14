@@ -3600,7 +3600,7 @@ extension ReceiverViewController {
                     guard let self, !self.running, !self.waitingForNetwork, self.outputMode == mode,
                           ReceiverConfiguration.wifiIPv4Address() == local else { return }
                     self.activeZeehoAddressField.text = dash.host
-                    self.activeZeehoAddressField.sendActions(for: .editingChanged)
+                    self.saveHeadUnitOutput()
                     let toggle = mode == .zeehoSEPlus ? self.zeehoSEPlusAutomaticSwitch : self.zeeho62AutomaticSwitch
                     toggle.setOn(false, animated: true)
                     self.updateZeehoStatus(CWL("已选择仪表 ") + dash.host)

@@ -126,7 +126,7 @@ final class ProtocolTests: XCTestCase {
             frame.append(Data(repeating: 0x5a, count: 16 * 1024))
         }
         // Previous implementation: full copy to [UInt8], one Data per NAL, two output copies.
-        func legacy() throws -> Data {
+        func legacy() throws -> (Data, Data) {
             let bytes = [UInt8](frame)
             var starts: [(Int, Int)] = []
             var i = 0
@@ -148,24 +148,31 @@ final class ProtocolTests: XCTestCase {
             }
             var sample = Data()
             for unit in units { sample.putBE32(UInt32(unit.count)); sample.append(unit) }
-            _ = units.reduce(into: Data()) { $0.append(contentsOf: [0, 0, 0, 1]); $0.append($1) }
-            return sample
+            let normalized = units.reduce(into: Data()) { $0.append(contentsOf: [0, 0, 0, 1]); $0.append($1) }
+            return (sample, normalized)
         }
         // Current implementation: scan ranges, then two preallocated output buffers.
-        func modern() throws -> Data {
+        func modern() throws -> (Data, Data) {
             let ranges = try AnnexB.unitRanges(in: frame)
             let sample = try AnnexB.lengthPrefixed(ranges, in: frame)
-            _ = try AnnexB.annexB(ranges, in: frame)
-            return sample
+            let normalized = try AnnexB.annexB(ranges, in: frame)
+            return (sample, normalized)
         }
-        _ = try legacy()
-        _ = try modern()
-        measure {
-            do { _ = try legacy() } catch { XCTFail("legacy pipeline: \(error)") }
+
+        let expected = try legacy()
+        func median(_ convert: () throws -> (Data, Data)) throws -> Double {
+            var samples = [Double]()
+            for _ in 0..<11 {
+                let start = DispatchTime.now().uptimeNanoseconds
+                let actual = try convert()
+                samples.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6)
+                XCTAssertEqual(actual.0, expected.0)
+                XCTAssertEqual(actual.1, expected.1)
+            }
+            return samples.sorted()[samples.count / 2]
         }
-        measure {
-            do { _ = try modern() } catch { XCTFail("modern pipeline: \(error)") }
-        }
+        let old = try median(legacy), new = try median(modern)
+        print("Annex B median (ms): legacy=\(old) ranges=\(new)")
     }
     func testAnnexBRangesFollowSliceIndices() throws {
         let padded = Data([0xff]) + Data([0, 0, 1, 0x41, 1, 0, 0, 0, 1, 0x42, 2])

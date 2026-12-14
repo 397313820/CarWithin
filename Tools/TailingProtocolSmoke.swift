@@ -376,7 +376,9 @@ struct TailingTests {
         let stableIdentity = try TailingIdentity.generate()
         try ns150gx25Session(identity: stableIdentity)
         try cfmoto800MTXSession(identity: stableIdentity)
-        try qj600RSHeartbeatSession(identity: stableIdentity)
+        for variant in [PxcConnection.Variant.qj600RS, .standardHeartbeat, .ufr150vvl] {
+            try pxcPullSession(identity: stableIdentity, variant: variant)
+        }
         try voge250RRSession()
         try ns150laSession(delayedProbe: true)
         try cancelNS150LAWakeProbe()

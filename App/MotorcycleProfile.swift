@@ -285,7 +285,7 @@ enum MotorcycleProfile: String, CaseIterable {
                          label: title, discoversEasyConn: true, pxcVariant: .qj600RS)
         case .cfmoto500SR:
             return .init(width: width, height: height, fps: 25, bitrate: 2_500_000,
-                         label: title, discoversEasyConn: true)
+                         label: title, discoversEasyConn: true, pxcVariant: .standardHeartbeat)
         default: break
         }
         let variant: PxcConnection.Variant
@@ -294,6 +294,9 @@ enum MotorcycleProfile: String, CaseIterable {
         switch self {
         case .ns150la:
             variant = .ns150la; bitrate = 4_000_000
+            acknowledgesChannelAuth = false
+        case .zontes368G:
+            variant = .standardHeartbeat; bitrate = 3_500_000
             acknowledgesChannelAuth = false
         case .ns150gx25:
             variant = .ns150gx25; bitrate = 4_000_000

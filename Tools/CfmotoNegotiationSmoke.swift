@@ -4,6 +4,8 @@ func cfmotoNegotiationSmoke() throws {
     func body(_ width: UInt16, _ height: UInt16, _ fps: UInt32 = 30, _ codec: UInt32 = 2) -> Data {
         var data = Data(); data.appendLE(width); data.appendLE(height); data.appendLE(fps); data.appendLE(codec); return data
     }
+    precondition(PxcConnection.Variant.ufr150vvl.respondsToEveryPull && !PxcConnection.Variant.standard.respondsToEveryPull)
+    precondition(PxcConnection.Variant.standardHeartbeat.sendsControlHeartbeat)
     let yilian = try PxcConnection.captureConfiguration(body(450, 834), variant: .yilianTravel)
     precondition(yilian.size == .init(width: 448, height: 832, fps: 30))
     precondition(yilian.replyPayload == Data([0, 0, 0, 0, 0xc0, 1, 0x40, 3]))
@@ -300,14 +302,14 @@ func ns150gx25Session(identity: TailingIdentity) throws {
     print("PASS: NS150GX (2025) PXC handshake, 0x103b0 redaction, 9B 800x350 reply and pull-paced H.264")
 }
 
-func qj600RSHeartbeatSession(identity: TailingIdentity) throws {
+func pxcPullSession(identity: TailingIdentity, variant: PxcConnection.Variant) throws {
     let address = "127.0.0.1"
     let probe = try TailingSocket.listening(localIP: address, port: 10930)
     defer { probe.close() }
     let phone = TailingPhoneInfo(package: "net.easyconn.carman.neutral", versionCode: 18, model: "iPhone",
                                  systemVersion: "18.0", width: 800, height: 360, rotation: 0)
-    let connection = PxcConnection(localIP: address, targetIP: address, phone: phone, dashboard: "QJ 600RS",
-                                   identityProvider: { identity }, variant: .qj600RS,
+    let connection = PxcConnection(localIP: address, targetIP: address, phone: phone, dashboard: String(describing: variant),
+                                   identityProvider: { identity }, variant: variant,
                                    heartbeatInterval: 0.25, log: { _ in })
     defer { connection.close() }
     let started = DispatchSemaphore(value: 0)
@@ -349,6 +351,18 @@ func qj600RSHeartbeatSession(identity: TailingIdentity) throws {
         break
     }
 
+    if variant == .qj600RS {
+        try control.write(TailingProtocol.control(0x10450))
+        while true {
+            let reply = try TailingProtocol.readControl { try control.readExactly($0, timeout: 2) }
+            if reply.command == 0x70000000 {
+                try control.write(TailingProtocol.control(0x70000001, identifier: reply.identifier))
+                continue
+            }
+            try ns150gxExpect(reply.command == 0x10451 && reply.payload.count == 45, "DS625X clock before media")
+            break
+        }
+    }
     let media = try connect(10921)
     defer { media.close() }
     var configuration = Data()
@@ -370,7 +384,16 @@ func qj600RSHeartbeatSession(identity: TailingIdentity) throws {
 
     let sample = Data([0, 0, 0, 1, 0x65, 0x88])
     for _ in 0..<3 {
-        for socket in [control, data] {
+        if variant == .ufr150vvl {
+            for _ in 0..<3 { try video.write(TailingProtocol.auxiliary(114, token: 3)) }
+            for _ in 0..<3 {
+                try connection.waitForH264Request()
+                try connection.sendEmptyFrame()
+                let empty = try video.readExactly(4, timeout: 2)
+                try ns150gxExpect(empty == Data(repeating: 0, count: 4), "UFR empty pull reply")
+            }
+        }
+        for socket in [control, data] where variant.sendsControlHeartbeat {
             let heartbeat = try TailingProtocol.readControl { try socket.readExactly($0, timeout: 2) }
             try ns150gxExpect(heartbeat.command == 0x70000000 && heartbeat.payload.isEmpty, "600RS heartbeat on both channels")
             try socket.write(TailingProtocol.control(0x70000001, identifier: heartbeat.identifier))

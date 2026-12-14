@@ -163,6 +163,10 @@ final class NativeReceiver {
         }
     }
 
+    func discardZeehoRenderCaches() {
+        queue.async { [weak self] in self?.zeeho.discardRenderCaches() }
+    }
+
     func ninebotNavigationConfirmed() {
         queue.async { [weak self] in self?.ninebot.navigationConfirmed() }
     }

@@ -3074,6 +3074,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         guard running else { return }
         let state = UIApplication.shared.applicationState
         logInstrumentFootprint()
+        if isZeehoAutoStartOutput { receiver.discardZeehoRenderCaches() }
         log("iOS 内存警告 · 投屏运行中 · 前台=\(state == .active)")
     }
 

@@ -666,9 +666,12 @@ final class NativeReceiver {
             log(CWL("iPhone 未响应关键帧请求（已重试 {1} 次），等待自然关键帧", [String(describing: keyframeAttempts)]))
             keyframeWantedSince = nil; return
         }
-        let run = generation
+        // A second recovery signal may have already sent a newer request.
+        // Only the latest successful send should schedule the next retry.
+        let run = generation, request = keyframeWantedSince, sent = keyframeLastSent
         queue.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self, self.generation == run, self.keyframeWantedSince != nil else { return }
+            guard let self, self.generation == run, self.keyframeWantedSince == request,
+                  self.keyframeLastSent == sent else { return }
             self.sendLegacyKeyFrameRequest()
         }
     }

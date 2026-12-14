@@ -197,7 +197,7 @@ private func acceptNS150GXProbe(_ listener: TailingSocket, address: String) thro
     }
     guard accepted.wait(timeout: .now() + 5) == .success, let outcome = result.get() else {
         listener.close()
-        throw NS150GXTestError.failed("NS150GX did not connect to mock wake listener")
+        throw NS150GXTestError.failed("PXC session did not connect to mock probe listener")
     }
     return try outcome.get()
 }
@@ -219,7 +219,7 @@ func ns150gx25Session(identity: TailingIdentity) throws {
     DispatchQueue.global().async {
         defer { started.signal() }
         do { try connection.start() }
-        catch { startError.set(error) }
+        catch { print("NS150GX start failed", error); startError.set(error) }
     }
     func connect(_ port: UInt16) throws -> TailingSocket {
         let socket = try TailingSocket.create()
@@ -322,7 +322,9 @@ func pxcPullSession(identity: TailingIdentity, variant: PxcConnection.Variant) t
     let started = DispatchSemaphore(value: 0)
     let startResult = NS150GXBox<Result<Void, Error>?>(nil)
     DispatchQueue.global().async {
-        startResult.set(Result { try connection.start() })
+        let result = Result { try connection.start() }
+        if case let .failure(error) = result { print("PXC start failed", variant, error) }
+        startResult.set(result)
         started.signal()
     }
     let probeSocket = try acceptNS150GXProbe(probe, address: address)
@@ -574,5 +576,10 @@ func cfmoto800MTXSession(identity: TailingIdentity) throws {
         Thread.sleep(forTimeInterval: 0.05)
     }
     try ns150gxExpect(detectedClose, "800MT-X clean FIN on active video triggers disconnect")
+    connection.close()
+    for port: UInt16 in [10920, 10921, 10922] {
+        let rebound = try TailingSocket.listening(localIP: address, port: port)
+        rebound.close()
+    }
     print("PASS: 春风 800MT-X 握手、双通道主动心跳、0x104a0/ACK 静默处理、460×750→448×736 协商、H.264 拉帧与断连感知")
 }

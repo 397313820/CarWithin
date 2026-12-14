@@ -86,6 +86,7 @@ final class PxcConnection: @unchecked Sendable {
     private var resources: [TailingSocket] = []
     private var heartbeatTimers: [ObjectIdentifier: DispatchSourceTimer] = [:]
     private var closed = false
+    private var releasingSockets = false
     private var failure: Error?
     private var identity: TailingIdentity?
     private var huid: String?
@@ -1056,8 +1057,12 @@ final class PxcConnection: @unchecked Sendable {
         if let legacy { legacy.close(); return }
         #endif
         condition.lock()
+        // A read failure can start teardown just before the caller switches profiles.
+        // Every close must wait for the listener descriptors to be released.
+        while releasingSockets { condition.wait() }
         if closed { condition.unlock(); return }
         closed = true
+        releasingSockets = true
         p2cChannel = nil
         vogeControlSocket = nil
         vogeMediaSocket = nil
@@ -1073,5 +1078,9 @@ final class PxcConnection: @unchecked Sendable {
         condition.unlock()
         timers.forEach { $0.cancel() }
         sockets.forEach { $0.close() }
+        condition.lock()
+        releasingSockets = false
+        condition.broadcast()
+        condition.unlock()
     }
 }

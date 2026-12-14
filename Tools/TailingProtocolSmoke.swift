@@ -374,9 +374,11 @@ struct TailingTests {
         try pxcAutoStartProbeSmoke()
         try cfmotoNegotiationSmoke()
         let stableIdentity = try TailingIdentity.generate()
+        print("Testing NS150GX")
         try ns150gx25Session(identity: stableIdentity)
         try cfmoto800MTXSession(identity: stableIdentity)
         for variant in [PxcConnection.Variant.qj600RS, .standardHeartbeat, .ufr150vvl] {
+            print("Testing PXC \(variant)")
             try pxcPullSession(identity: stableIdentity, variant: variant)
         }
         try voge250RRSession()

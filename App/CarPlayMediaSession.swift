@@ -45,6 +45,11 @@ final class CarPlayMediaSession {
     private var videoBytes = 0
     private(set) var videoSourceID: UUID?
     private(set) var videoSourceActive = false
+    // Diagnostic milestones only. A TCP connection never implies Pair-Verify succeeded.
+    enum StartupMilestone: Int {
+        case controlTCP, record, screenSetup, videoTCP
+    }
+    var onStartupMilestone: ((StartupMilestone) -> Void)?
     var onLog: ((String) -> Void)?
     var onBrowserAudio: ((Int, AVAudioPCMBuffer, UInt64) -> Void)?
     var onVideo: ((Data, VideoCodec) -> Void)?
@@ -99,6 +104,7 @@ final class CarPlayMediaSession {
                 }
                 guard eventListener != nil else { throw ProtocolError.malformed(CWL("初始 SETUP 前请求了屏幕流")) }
                 replies.append(["type": 110, "dataPort": try setupScreen(connectionID.uint64Value)])
+                onStartupMilestone?(.screenSetup)
             }
             response["streams"] = replies
         } else {
@@ -151,6 +157,7 @@ final class CarPlayMediaSession {
             self.videoBytes = 0
             self.videoPackets = 0
             self.video = connection; self.onLog?(CWL("视频 TCP 通道已连接"))
+            self.onStartupMilestone?(.videoTCP)
             connection.onBytes = { [weak self] bytes in
                 guard let self, let screen = self.screen else { return }
                 self.videoBytes += bytes.count
@@ -178,6 +185,7 @@ final class CarPlayMediaSession {
         connection.reportsTerminalState = true
         videoBytes = 0; videoPackets = 0
         onLog?(CWL("视频 TCP 通道已连接"))
+        onStartupMilestone?(.videoTCP)
         videoSourceActive = true
         onVideoSourceState?(sourceID, true)
         connection.onBytes = { [weak self, weak connection] bytes in

@@ -341,7 +341,7 @@ final class NinebotOutput {
                     } else { picture.append(unit) }
                 }
                 if decoderRetry != nil {
-                    if keyframe, parameters.isComplete {
+                    if keyframe, parameters.isComplete, picture.contains(where: VideoCodec.h264.isRandomAccess) {
                         pendingIDR = (data, inputTime, false)
                     } else if picture.contains(where: { (1...5).contains(VideoCodec.h264.nalType($0) ?? 0) }) {
                         pendingIDR?.missedPicture = true
@@ -399,7 +399,7 @@ final class NinebotOutput {
                     self.decode(pending.data, keyframe: true, inputTime: pending.inputTime)
                 }
                 // Displaying the saved IDR is safe. Subsequent deltas need an unbroken chain.
-                let needsAnotherKeyframe = pending?.missedPicture ?? true
+                let needsAnotherKeyframe = self.waitingForIDR || (pending?.missedPicture ?? true)
                 if needsAnotherKeyframe, self.decoderRetry == nil {
                     self.waitingForIDR = true
                     self.requestKeyframe()

@@ -486,6 +486,27 @@ struct Ninebot43Smoke {
         try require(recovered, "Dashboard kept the old map after a valid recovery IDR")
         print("PASS: 4.3-inch JPEG shows the new map after an interrupted decode and a single immediate IDR")
 
+        // Drop both requests around decoder restart. An acknowledged dashboard
+        // must get another chance even if the source map remains static.
+        lock.withLock { interruptDecoder = true }
+        output.append(frame.data, codec: .h264, keyframe: true)
+        for timeout in [1.0, 1.0, 2.4] {
+            try require(recoveryRequest.wait(timeout: .now() + timeout) == .success, "Missing delayed recovery request")
+        }
+        while try control.hasDatagram(timeoutMilliseconds: 0) {
+            try control.reply(acknowledgement(for: control.receive()))
+        }
+        while try video.hasDatagram(timeoutMilliseconds: 0) { _ = try video.receive() }
+        output.append(frame.data, codec: .h264, keyframe: true)
+        let delayedMapDeadline = ProcessInfo.processInfo.systemUptime + 2
+        var updated = false
+        while !updated, ProcessInfo.processInfo.systemUptime < delayedMapDeadline {
+            let jpeg = try receiveJPEG(from: video)
+            updated = (try? verifyColorBars(in: jpeg, mirrored: false)) != nil
+        }
+        try require(updated, "Delayed keyframe did not replace the old map")
+        print("PASS: delayed 4.3-inch recovery after two unanswered IDR requests")
+
         // Sparse map updates arrive out of phase with the heartbeat timer. Time
         // a complete local JPEG after the previous frame's 100 ms budget expires.
         var deliveryTimes: [Double] = []
@@ -512,6 +533,7 @@ struct Ninebot43Smoke {
             let probe = try control.receive(timeoutMilliseconds: 2_000)
             try control.reply(acknowledgement(for: probe))
         }
+        try require(recoveryRequest.wait(timeout: .now()) == .timedOut, "Recovery continued after a decoded picture")
         while try video.hasDatagram(timeoutMilliseconds: 0) { _ = try video.receive() }
         try verifyColorBars(in: receiveJPEG(from: video), mirrored: true)
 

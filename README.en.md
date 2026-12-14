@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.md) · [Website](https://www.carwithin.top/) · [Download](#download-and-install) · [Check compatibility](#dashboard-compatibility) · [Quick start](#quick-start) · [Report an issue](https://github.com/xmz28/CarWithin/issues)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![iOS 1.1.2](https://img.shields.io/badge/iOS-v1.1.2-3366cc)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#download-and-install) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#download-and-install) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#quick-start) [![iOS 1.1.3](https://img.shields.io/badge/iOS-v1.1.3-3366cc)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.3) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
 
 **CarWithin brings navigation and music to your phone or a compatible dashboard.** Run CarPlay on your iPhone, in a browser or on a wireless CarLife head unit. Android receives CarLife on the same phone and supports touch input and Wi-Fi Direct dashboard streaming.
 
@@ -10,7 +10,7 @@
 
 | Platform | Package | Release notes | Source |
 | --- | --- | --- | --- |
-| iOS / iPadOS 16+ | [IPA](https://github.com/xmz28/CarWithin/releases/download/v1.1.2/CarWithin-1.1.2-unsigned.ipa) | [1.1.2 (26)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2) | [tar.gz](https://github.com/xmz28/CarWithin/releases/download/v1.1.2/CarWithin-1.1.2-source.tar.gz) |
+| iOS / iPadOS 16+ | [IPA](https://github.com/xmz28/CarWithin/releases/download/v1.1.3/CarWithin-1.1.3-unsigned.ipa) | [1.1.3 (27)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.3) | [tar.gz](https://github.com/xmz28/CarWithin/releases/download/v1.1.3/CarWithin-1.1.3-source.tar.gz) |
 | Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5.apk) | [1.1.5 (11)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5-source.zip) |
 
 **iOS** requires signing. Reuse your bundle ID and compatible signing credentials for upgrades. **Android** needs a compatible provider such as Xiaomi CarWith or Baidu CarLife+.
@@ -22,7 +22,7 @@
 
 ### iPhone / iPad
 
-- Download `CarWithin-1.1.2-unsigned.ipa` under Assets, then sign and install it with your sideloading tool. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
+- Download `CarWithin-1.1.3-unsigned.ipa` under Assets, then sign and install it with your sideloading tool. **When updating, reuse the same bundle ID and a compatible signing setup** so saved Wi-Fi presets and vehicle pairings are preserved.
 - Requires iOS/iPadOS 16.0+ on arm64. On-device CarPlay, audio, and background behavior are not fully tested on iOS 16.x. CarWithin uses private iOS interfaces, so compatibility may need re-verification after an OS update.
 
 ### Android
@@ -33,11 +33,12 @@
 
 [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/latest)
 
-**iOS 1.1.2**
+**iOS 1.1.3**
 
-- Added an experimental preset for the 2025 Wuyang Honda NWT150 Pro 7-inch dashboard.
-- Fixed reconnect loops on the NWG150, improved frame pacing on the Voge 250RR, and adjusted the CFMOTO 800MT-X portrait layout.
-- Added Debug Mode for viewing, exporting, and clearing diagnostic logs. Fixed stale primary data after an auxiliary read times out on YanYang BMS.
+- Added seven experimental dashboard presets for the CFMOTO 450MT, 450NK, 675NK and 800NK Advanced, Wuyang Honda NWF150 smart armrest edition, GK STORR500 and 2026 Voge DS625X.
+- Improved Ninebot video startup and decoder recovery, ZEEHO discovery and memory handling, and reduced video buffer copies during browser streaming.
+- Updated keepalives or frame replies for the QJMotor 600RS, Zontes 368G, CFMOTO 500SR and Haojue UFR150 VVL. Corrected the 2025 Benelli 552X display area.
+- Local CarPlay on iOS 16 now identifies the startup stage that timed out and retries keyframe requests when only video configuration arrives.
 - For earlier releases, see the [release changelog](CHANGELOG.en.md).
 
 </details>
@@ -77,6 +78,10 @@ For step-by-step connection instructions, startup order, and port details per br
 | **Cyclone** · RT150E (5-inch portrait TFT) | Video confirmed | Dashboard AP Wi-Fi (ZS_*, PXC 480×720 portrait) (IP: Subnet .1 / mDNS) | None (force-quit Cyclone app; stay on QR page ~10s) | `v1.0.8+` | 480×720@24 portrait preset added in 1.0.8 with contributor confirmation. [Setup guide](docs/dashboards/README.en.md#honda-cyclone-and-other-motorcycles) |
 | **ZXMOTO** · 820R (Adapted), 500RR 25/26 (Experimental) | Adapted | Dashboard AP Wi-Fi (EYLink TCP 11111/11113) (IP: 820R: 192.168.43.1 / 500RR: 192.168.13.1 or 21.1) | None (join iteAP hotspot and start) | `v1.0.10+` | 820R preset added in 1.0.10 with contributor vehicle testing; 500RR presets remain experimental. [Protocol doc](docs/ZXMOTO-EYLINK-PROTOCOL.md) |
 | **CFMOTO** · 5-inch & 6.2-inch dashboards | Adapted | Dashboard Wi-Fi (PXC TCP 10920–10922 + 10930 probe) (IP: Subnet .1 (enter actual IP if needed)) | None (exit official CFMOTO casting) | `v1.0.5+` | Supports negotiated dimensions, reconnect retries, and auto-start. [Setup guide](docs/dashboards/README.en.md#cfmoto-dashboards) |
+| **CFMOTO** · 450MT, 450NK, 675NK, 800NK Advanced | Experimental | MotoPlay dashboard Wi-Fi | Stop official casting | `v1.1.3+` | Dashboard hotspot required. Use the iPhone for control. |
+| **Wuyang Honda** · NWF150 smart armrest edition | Experimental | Dashboard Wi-Fi | Stop official casting | `v1.1.3+` | 600×726 portrait canvas. |
+| **GK** · STORR500 | Experimental | Dashboard Wi-Fi | Open casting page | `v1.1.3+` | 480×624 portrait output. |
+| **Voge** · DS625X (2026) | Experimental | Dashboard Wi-Fi | Stop official casting | `v1.1.3+` | Clock synchronization and negotiated resolution. |
 | **CFMOTO** · 800MT-X (portrait), 700MT-ADV, 800MT, 675SRR, 500SR | Experimental | Dashboard Wi-Fi (EasyConn / PXC H.264) (IP: 800MT-X: 192.168.49.1 / others: mDNS or .1) | None (quit CFMOTO app; 800MT-X supports dashboard Wi-Fi QR import) | `v1.1.0+` | Version 1.1.2 uses a 672×1104 source canvas on the 800MT-X and scales to the negotiated dashboard size. Some 675SRR firmware uses Wi-Fi Direct. [800MT-X doc](docs/cfmoto-800mtx-adaptation.md) |
 | **QJMOTOR** · 2026 SRK 600RS (confirmed), SRT550, SRK 450 / SVT 650 (exp.) | Video confirmed | Dashboard Wi-Fi (EasyConn / PXC H.264) (IP: mDNS / subnet .1) | None (quit official QJMOTOR app) | `v1.0.8+` | 2026 SRK 600RS confirmed; SRT550 and SRK 450 / SVT 650 remain experimental. [Setup guide](docs/dashboards/README.en.md#other-motorcycle-presets) |
 | **Haojue** · UFR150 VVL | Experimental | Dashboard Wi-Fi (PXC H.264 800×384) (IP: mDNS / subnet .1) | None (quit official app) | `v1.0.10+` | 800×384 preset added in 1.0.10; awaiting extended navigation and recovery testing. [Adaptation doc](docs/ufr150vvl-adaptation.md) |

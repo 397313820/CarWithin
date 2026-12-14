@@ -4,6 +4,13 @@ func cfmotoNegotiationSmoke() throws {
     func body(_ width: UInt16, _ height: UInt16, _ fps: UInt32 = 30, _ codec: UInt32 = 2) -> Data {
         var data = Data(); data.appendLE(width); data.appendLE(height); data.appendLE(fps); data.appendLE(codec); return data
     }
+    let storr = try PxcConnection.captureConfiguration(body(480, 638), variant: .storr500)
+    precondition(storr.size == .init(width: 480, height: 624, fps: 30))
+    precondition(storr.replyPayload == Data([2, 0, 0, 0, 0xe0, 1, 0x70, 2, 0]))
+    let ordinary = try PxcConnection.captureConfiguration(body(480, 638))
+    precondition(ordinary.size.height == 638)
+    let nwf = try PxcConnection.captureConfiguration(body(600, 725), variant: .ns150gx25)
+    precondition(nwf.size == .init(width: 600, height: 726, fps: 30))
     precondition(PxcConnection.Variant.ufr150vvl.respondsToEveryPull && !PxcConnection.Variant.standard.respondsToEveryPull)
     precondition(PxcConnection.Variant.standardHeartbeat.sendsControlHeartbeat)
     let yilian = try PxcConnection.captureConfiguration(body(450, 834), variant: .yilianTravel)

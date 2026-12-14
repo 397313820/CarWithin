@@ -2,7 +2,7 @@
 
 [English](README.en.md) · **简体中文** · [官网](https://www.carwithin.top/) · [下载](#下载与安装) · [查车型](#兼容车型与仪表速查) · [快速开始](#快速开始) · [反馈问题](https://github.com/xmz28/CarWithin/issues)
 
-[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![iOS 1.1.2](https://img.shields.io/badge/iOS-v1.1.2-3366cc)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2) [![Android 1.1.4](https://img.shields.io/badge/Android-v1.1.4-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.4) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
+[![Platform: iOS 16.0+](https://img.shields.io/badge/iOS-16.0%2B-blue)](#下载与安装) [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3d9966)](#下载与安装) [![Status: released](https://img.shields.io/badge/status-released-brightgreen)](#快速开始) [![iOS 1.1.2](https://img.shields.io/badge/iOS-v1.1.2-3366cc)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2) [![Android 1.1.5](https://img.shields.io/badge/Android-v1.1.5-278461)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) [![AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-7357ac)](LICENSE)
 
 **CarWithin 让你在手机上使用车载导航和音乐，也能把画面投到兼容的仪表。** iPhone 可直接运行 CarPlay，还能投到浏览器和无线 CarLife 车机。Android 可接收本机 CarLife 画面，支持触控回传和 Wi-Fi Direct 仪表投屏。
 
@@ -11,7 +11,7 @@
 | 平台 | 安装包 | 版本说明 | 源码 |
 | --- | --- | --- | --- |
 | iOS / iPadOS 16+ | [IPA](https://github.com/xmz28/CarWithin/releases/download/v1.1.2/CarWithin-1.1.2-unsigned.ipa) | [1.1.2 (26)](https://github.com/xmz28/CarWithin/releases/tag/v1.1.2) | [tar.gz](https://github.com/xmz28/CarWithin/releases/download/v1.1.2/CarWithin-1.1.2-source.tar.gz) |
-| Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.4/CarWithin-Android-1.1.4.apk) | [1.1.4 (10)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.4) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.4/CarWithin-Android-1.1.4-source.zip) |
+| Android 8+ | [APK](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5.apk) | [1.1.5 (11)](https://github.com/xmz28/CarWithin/releases/tag/android-v1.1.5) | [ZIP](https://github.com/xmz28/CarWithin/releases/download/android-v1.1.5/CarWithin-Android-1.1.5-source.zip) |
 
 **iOS** 需自行签名，覆盖安装请沿用原 Bundle ID 和兼容签名。**Android** 需兼容的车联组件，如小米 CarWith 或百度 CarLife+。
 
@@ -29,7 +29,7 @@
 
 - 最低支持 Android 8.0；同机 CarLife 需要手机具备兼容的车联组件。已安装公开版可在「设置 → 关于 → 检查更新」升级。
 
-**Android 1.1.4** 改进音频恢复、高清转码和九号重连。春风 800MT-X 默认使用流畅竖屏画布。
+**Android 1.1.5** 新增无极 SR250GT 二代 Pro 七寸及张雪 500RR 25／26 款实验档，支持在原连接上重试。
 
 [![Release](https://img.shields.io/github/v/release/xmz28/CarWithin?label=release)](https://github.com/xmz28/CarWithin/releases/latest)
 

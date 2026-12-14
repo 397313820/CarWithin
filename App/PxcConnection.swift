@@ -122,6 +122,7 @@ final class PxcConnection: @unchecked Sendable {
          acknowledgesChannelAuth: Bool = false,
          acknowledgesInstrumentLog: Bool = false,
          packageOverride: String? = nil,
+         legacyCaptureSize: (width: Int, height: Int)? = nil,
          heartbeatInterval: TimeInterval = 2.0,
          usesAdvancedEasyConnProfile: Bool = false,
          log: @escaping (String) -> Void) {
@@ -141,7 +142,7 @@ final class PxcConnection: @unchecked Sendable {
         if variant == .easyConnLegacy {
             let destination = targetIP.isEmpty ? (Self.gateway(for: localIP) ?? "") : targetIP
             legacy = EasyConnLegacyBridge(localIP: localIP, targetIP: destination, port: Port.probe,
-                                          phone: phone, profile: usesAdvancedEasyConnProfile ? .nkAdvanced : .legacy, log: log)
+                                          phone: phone, profile: usesAdvancedEasyConnProfile ? .nkAdvanced : .legacy, captureSize: legacyCaptureSize, log: log)
         }
         #endif
     }

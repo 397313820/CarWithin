@@ -1,4 +1,5 @@
 import Darwin
+import Foundation
 
 /// 进程物理内存占用。采样失败时不报告数值。
 enum ProjectionMemory {

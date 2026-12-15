@@ -1,6 +1,50 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "收到普通仪表回应，请核对九号 5 寸或 4.3 寸档位。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check whether your Ninebot display is 5 or 4.3 inches."
+          }
+        }
+      }
+    },
+    "收到七寸仪表回应，请核对九号 7 寸档位。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A 7-inch display replied. Check the Ninebot 7-inch preset."
+          }
+        }
+      }
+    },
+    "九号投屏端口被占用，请退出其他投屏应用，正在重试…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninebot ports are busy. Close other mirroring apps. Retrying…"
+          }
+        }
+      }
+    },
+    "九号 UDP 5012 或 5013 仍被占用，请退出其他投屏应用后重试。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninebot UDP port 5012 or 5013 is still busy. Close other mirroring apps and retry."
+          }
+        }
+      }
+    },
     "恢复仪表投屏页": {
       "extractionState": "manual",
       "localizations": {

@@ -308,7 +308,9 @@ final class ANTBMSController: NSObject {
                 .page("本次统计与记录", icon: ("chart.xyaxis.line", .systemGreen)) { [unowned self] in self.bmsStatisticsPage() },
                 .page("电池详情", icon: ("list.bullet.rectangle", .systemGray)) { [unowned self] in
                     self.page("电池详情") { [unowned self] in
-                        [SettingsSection("实时参数", footer: "仅显示所选协议已返回的字段。蚂蚁、蓝宝和陆行保留原厂电流符号；其他适配器以放电为正。", [.note(self.bmsDetails)])]
+                        [SettingsSection("实时参数", footer: self.bmsClient.selectedFamily.requiresTrial
+                            ? CWL("实验档保留设备上报的电流符号，请与原厂 App 核对充放电方向。")
+                            : "仅显示所选协议已返回的字段。蚂蚁、蓝宝和陆行保留原厂电流符号；其他适配器以放电为正。", [.note(self.bmsDetails)])]
                     }
                 }
             ])]
@@ -385,7 +387,12 @@ final class ANTBMSController: NSObject {
                 for category in BMSFamily.Category.allCases {
                     let rows = category.families.map { family -> SettingsRow in
                         var row = SettingsRow.action(family.title) { [unowned self] in
-                            self.bmsClient.setFamily(family); self.reloadVisibleSettings()
+                            let verify = family.requiresTrial && !self.bmsClient.isConfirmingSelection
+                            self.bmsClient.setFamily(family)
+                            self.reloadVisibleSettings()
+                            if verify, let navigation = self.rootPage?.navigationController {
+                                navigation.setViewControllers(Array(navigation.viewControllers.dropLast()) + [self.bmsSetupPage()], animated: true)
+                            }
                         }
                         row.checked = { [unowned self] in self.bmsClient.selectedFamily == family }
                         row.subtitle = { family.supportDescription }

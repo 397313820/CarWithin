@@ -168,6 +168,14 @@ final class NativeReceiver {
         queue.async { [weak self] in self?.zeeho.discardRenderCaches() }
     }
 
+    func requestHondaMirrorPage(completion: @escaping (Bool) -> Void) {
+        queue.async { [weak self] in
+            self?.motorcyclePXC.requestMirrorPage { sent in
+                DispatchQueue.main.async { completion(sent) }
+            }
+        }
+    }
+
     func ninebotNavigationConfirmed() {
         queue.async { [weak self] in self?.ninebot.navigationConfirmed() }
     }
@@ -498,7 +506,7 @@ final class NativeReceiver {
                     switch update {
                     case .ready:
                         self.log(CWL("收到控制连接"))
-                        if configuration.tracksLocalOpeningPicture, self.generation == generation {
+                        if configuration.usesLocalIOS16Compatibility, self.generation == generation {
                             self.reportStartupMilestone(.controlTCP)
                         }
                         self.receive(connection, id: id, state: state, configuration: configuration, identity: identity)
@@ -658,9 +666,12 @@ final class NativeReceiver {
             log(CWL("iPhone 未响应关键帧请求（已重试 {1} 次），等待自然关键帧", [String(describing: keyframeAttempts)]))
             keyframeWantedSince = nil; return
         }
-        let run = generation
+        // A second recovery signal may have already sent a newer request.
+        // Only the latest successful send should schedule the next retry.
+        let run = generation, request = keyframeWantedSince, sent = keyframeLastSent
         queue.asyncAfter(deadline: .now() + 1) { [weak self] in
-            guard let self, self.generation == run, self.keyframeWantedSince != nil else { return }
+            guard let self, self.generation == run, self.keyframeWantedSince == request,
+                  self.keyframeLastSent == sent else { return }
             self.sendLegacyKeyFrameRequest()
         }
     }
@@ -796,8 +807,9 @@ final class NativeReceiver {
                 let media = CarPlayMediaSession(queue: queue, secret: secret, peerAddress: state.peerAddress,
                                                 audioEnabled: configuration.audioEnabled, hevc: configuration.videoCodec == .h265,
                                                 verifiedStreams: usesKoveVideoLifecycle ? state.verifiedStreams : nil,
-                                                tracksOpeningPicture: configuration.ninebotAddress != nil || configuration.tracksLocalOpeningPicture)
-                if configuration.tracksLocalOpeningPicture {
+                                                tracksOpeningPicture: configuration.ninebotAddress != nil || configuration.usesLocalIOS16Compatibility,
+                                                useUptimeClock: configuration.usesLocalIOS16Compatibility)
+                if configuration.usesLocalIOS16Compatibility {
                     media.onStartupMilestone = { [weak self, weak media, weak state, run = generation] milestone in
                         guard let self, let media, self.generation == run, state?.media === media else { return }
                         self.reportStartupMilestone(milestone)
@@ -948,7 +960,7 @@ final class NativeReceiver {
             }
         case ("RECORD", _):
             guard state.media != nil else { throw ProtocolError.malformed(CWL("在 SETUP 前收到 RECORD")) }
-            if configuration.tracksLocalOpeningPicture { reportStartupMilestone(.record) }
+            if configuration.usesLocalIOS16Compatibility { reportStartupMilestone(.record) }
             log(CWL("已接受 CarPlay RECORD，正在等待视频"))
             return RTSPResponse()
         case ("POST", "/pair-setup"):

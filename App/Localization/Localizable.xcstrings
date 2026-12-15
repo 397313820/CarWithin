@@ -1,6 +1,50 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "恢复仪表投屏页": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore dashboard mirroring"
+          }
+        }
+      }
+    },
+    "请求已发送，请查看仪表": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Request sent. Check the dashboard."
+          }
+        }
+      }
+    },
+    "未能发送，请检查仪表连接": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not send. Check the connection."
+          }
+        }
+      }
+    },
+    "仪表仍在回应，正在等待新的 CarPlay 画面。": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dashboard responding. Waiting for a new CarPlay frame."
+          }
+        }
+      }
+    },
     "五羊本田 NWT150 Pro（2025 款）": {
       "extractionState": "manual",
       "localizations": {

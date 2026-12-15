@@ -145,6 +145,10 @@ final class NinebotOutput {
         private var parameters = VideoParameterSets(codec: .h264)
         private var waitingForIDR = true
         private var decoderRetry: DispatchWorkItem?
+        // If both immediate requests are lost, the dashboard can still acknowledge
+        // the same cached JPEG forever. Retry only after a confirmed decode fault.
+        private var jpegRecoveryAt: TimeInterval?
+        private var jpegRecoveryAttempts = 0
         private var pendingIDR: (data: Data, inputTime: TimeInterval?, missedPicture: Bool)?
         private var latest: CVPixelBuffer?
         private let canvas = InstrumentVideoCanvas()
@@ -371,6 +375,8 @@ final class NinebotOutput {
                 if let error { throw error }
                 if let image {
                     latest = image
+                    jpegRecoveryAt = nil
+                    jpegRecoveryAttempts = 0
                     fresh = true
                     pendingJPEGInputTime = lastReply == nil ? nil : inputTime
                     scheduleFreshJPEG()
@@ -402,6 +408,10 @@ final class NinebotOutput {
                 let needsAnotherKeyframe = self.waitingForIDR || (pending?.missedPicture ?? true)
                 if needsAnotherKeyframe, self.decoderRetry == nil {
                     self.waitingForIDR = true
+                    if self.usesJPEG {
+                        self.jpegRecoveryAt = ProcessInfo.processInfo.systemUptime + 1.5
+                        self.jpegRecoveryAttempts = 0
+                    }
                     self.requestKeyframe()
                 }
             }
@@ -497,8 +507,18 @@ final class NinebotOutput {
                         close()
                         return
                     }
+                    if let due = jpegRecoveryAt, now >= due, decoderRetry == nil {
+                        jpegRecoveryAttempts += 1
+                        jpegRecoveryAt = jpegRecoveryAttempts < 3 ? now + Double(jpegRecoveryAttempts + 1) : nil
+                        onLog("九号 4.3 寸解码中断后仍未收到新画面，补请求关键帧（\(jpegRecoveryAttempts)/3）")
+                        requestKeyframe()
+                    }
                     if !jpegSendScheduled { try sendJPEGFrame(to: video, at: now) }
-                    report(sentPicture ? CWL("仪表已回应。手机已发送画面，仪表显示状态未知。") : CWL("仪表已回应，等待发送画面…"))
+                    if jpegRecoveryAttempts > 0 {
+                        report(CWL("仪表仍在回应，正在等待新的 CarPlay 画面。"))
+                    } else {
+                        report(sentPicture ? CWL("仪表已回应。手机已发送画面，仪表显示状态未知。") : CWL("仪表已回应，等待发送画面…"))
+                    }
                     return
                 }
                 if currentWiFiAddress != nil, let lastReply, now - lastReply >= Self.replyTimeout {

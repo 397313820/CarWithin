@@ -543,11 +543,20 @@ final class NinebotOutput {
                 }
                 if sevenInch {
                     guard let kcp, let lastReply, now - lastReply < Self.replyTimeout else { return }
-                    if try kcp.poll(at: now), !acknowledgedVideo {
+                    switch try kcp.poll(at: now) {
+                    case .resumeAt(let sequence):
+                        self.kcp = try NinebotKCPVideo(socket: video, conversation: kcp.conversation, resumeAt: sequence)
+                        sentPicture = false
+                        lastFrame = -.infinity
+                        lastKeyframe = -.infinity
+                        onLog("九号 7 寸沿用 KCP 会话，按仪表序号 \(sequence) 重发关键帧")
+                        return
+                    case .acknowledged where !acknowledgedVideo:
                         acknowledgedVideo = true
                         onLog(CWL("九号 7 寸仪表已确认收到 KCP 视频数据"))
+                    default: break
                     }
-                    guard kcp.canAcceptFrame, now >= nextVideoFrame else { return }
+                    guard kcp.canAcceptFrame(at: now), now >= nextVideoFrame else { return }
                 }
                 guard !waitingForRecoveryReply, let latest, fresh || now - lastFrame >= 0.5 else { return }
                 if sevenInch {

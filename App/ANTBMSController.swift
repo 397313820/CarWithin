@@ -490,7 +490,11 @@ final class ANTBMSController: NSObject {
         bmsCardPreview.update(reading: bmsClient.freshReading, configuration: bmsCardConfiguration,
                              aspectRatio: aspectRatio, family: bmsClient.selectedFamily)
         return page("BMS 卡片显示") { [unowned self] in
-            var sections = [SettingsSection("布局", footer: "修改后立即同步到手机、九号 4.3/5/7 寸和极核 5/6.2 寸投屏，并自动保存。大字卡片突出第一项；经典布局保留两行显示。", [
+            var sections = [SettingsSection("布局", footer: "修改后自动保存并同步到投屏。九号右下角使用中号竖版，保留已选字段和顺序。可在预览中拖动微调。", [
+                .action(CWL("九号右下角"), icon: ("rectangle.bottomthird.inset.filled", .systemBlue)) { [unowned self] in
+                    self.bmsCardConfiguration.useNinebotCorner()
+                    self.saveBMSCardConfiguration()
+                },
                 .control("卡片样式", self.bmsCardStyleControl),
                 .control("卡片大小", self.bmsCardSize),
                 .control("无实时数据时", self.bmsLossControl),

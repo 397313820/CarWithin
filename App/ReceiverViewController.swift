@@ -4118,11 +4118,30 @@ extension ReceiverViewController {
         page(CWL("声音")) { [unowned self] in
             guard outputMode == .browser else {
                 let phone = SoundOutput.phone
+                let slider = UISlider()
+                slider.value = CarPlayAudio.playbackLevel
+                slider.accessibilityLabel = "投屏播放音量"
+                slider.minimumValueImage = UIImage(systemName: "speaker.slash.fill")
+                slider.maximumValueImage = UIImage(systemName: "speaker.wave.3.fill")
+                let percent = UILabel()
+                percent.font = .monospacedDigitSystemFont(ofSize: 15, weight: .medium)
+                percent.textAlignment = .right
+                percent.widthAnchor.constraint(equalToConstant: 54).isActive = true
+                percent.text = "\(Int((slider.value * 100).rounded()))%"
+                slider.addAction(UIAction { [weak slider, weak percent] _ in
+                    guard let slider else { return }
+                    CarPlayAudio.playbackLevel = slider.value
+                    percent?.text = "\(Int((slider.value * 100).rounded()))%"
+                }, for: .valueChanged)
+                let row = UIStackView(arrangedSubviews: [slider, percent])
+                row.spacing = 10
+                row.alignment = .center
+                row.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
                 return [SettingsSection(footer: phone.explanation + " 停止 CarPlay 后普通音乐仍无声时，先在这里或控制中心选中耳机，并检查媒体音量。", [
                     .info(CWL("声音输出"), CWL("由 iPhone 输出")),
                     .info("当前声音路由", audioRouteDescription),
                     .control("选择耳机或扬声器", icon: ("headphones", .systemOrange), audioRoutePicker)
-                ])]
+                ]), SettingsSection("投屏播放音量", footer: "调节本机播放的投屏声音，耳机和扬声器共用。0% 静音，100% 为原始音量。此设置会保留，不改变系统音量。", [.view(row)])]
             }
             let choices = SoundOutput.allCases.filter { output in
                 switch output {

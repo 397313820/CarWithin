@@ -79,6 +79,49 @@ final class CarPlayAudio {
     private static var playingStreams = 0
     #if os(iOS)
     private static var hasSpeakerOverride = false
+    private static var duplexStreams = 0
+    private var routeObserver: NSObjectProtocol?
+
+    // Only renderQueue mutates the shared session state.
+    private func reconcileRoute(_ session: AVAudioSession) throws {
+        func needsFallback() -> Bool {
+            let outputs = session.currentRoute.outputs
+            return !outputs.isEmpty && outputs.allSatisfy {
+                $0.portType == .carAudio || $0.portType == .builtInReceiver
+            }
+        }
+        if !session.currentRoute.outputs.contains(where: { $0.portType == .builtInSpeaker }) {
+            Self.hasSpeakerOverride = false
+        }
+        guard needsFallback() else { return }
+        if session.category != .playAndRecord {
+            var options: AVAudioSession.CategoryOptions = [.allowBluetoothA2DP]
+            if BackgroundKeepAlive.holdsAudioSession { options.insert(.mixWithOthers) }
+            try session.setCategory(.playAndRecord, mode: .default, options: options)
+        }
+        // Changing category may already have selected headphones.
+        guard needsFallback() else { return }
+        try session.overrideOutputAudioPort(.speaker)
+        Self.hasSpeakerOverride = true
+        onLog?("音频路由仅有虚拟车载输出或听筒，临时使用扬声器")
+    }
+
+    private func observeRoute() {
+        routeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil
+        ) { [weak self] note in
+            let reason = (note.userInfo?[AVAudioSessionRouteChangeReasonKey] as? NSNumber)?.uintValue ?? 0
+            Self.renderQueue.async { [weak self] in
+                guard let self, self.playing else { return }
+                let session = AVAudioSession.sharedInstance()
+                self.onLog?("音频路由变化 (\(reason))：\(session.currentRoute.outputs.map { $0.portType.rawValue })")
+                guard reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue ||
+                      reason == AVAudioSession.RouteChangeReason.newDeviceAvailable.rawValue else { return }
+                do { try self.reconcileRoute(session) }
+                catch { self.onLog?("音频路由切换失败：\(error)") }
+            }
+        }
+    }
     #endif
     var onLog: ((String) -> Void)?
     var onBrowserAudio: ((AVAudioPCMBuffer, UInt64) -> Void)?
@@ -117,40 +160,18 @@ final class CarPlayAudio {
                 retryPlaybackAt = now + 0.5
                 #if os(iOS)
                 let session = AVAudioSession.sharedInstance()
-                // Release a speaker override left by a previous stream so iOS can re-evaluate
-                // routes (for example AirPods that connected while CarPlay was running).
-                if Self.hasSpeakerOverride {
-                    try? session.overrideOutputAudioPort(.none)
-                    Self.hasSpeakerOverride = false
-                }
-                let needsDuplexCategory = microphone != nil || Self.hasSpeakerOverride
-                // .allowBluetoothA2DP lets AirPods / Bluetooth headphones act as a media
-                // output; without it a .playAndRecord session can only route to the speaker.
-                var options: AVAudioSession.CategoryOptions = needsDuplexCategory ? [.defaultToSpeaker, .allowBluetoothA2DP] : []
+                let needsDuplexCategory = microphone != nil || Self.hasSpeakerOverride || Self.duplexStreams > 0
+                var options: AVAudioSession.CategoryOptions = needsDuplexCategory ? [.allowBluetoothA2DP] : []
                 if BackgroundKeepAlive.holdsAudioSession { options.insert(.mixWithOthers) }
                 let category: AVAudioSession.Category = needsDuplexCategory ? .playAndRecord : .playback
                 if session.category != category || session.mode != .default || session.categoryOptions != options {
                     try session.setCategory(category, mode: .default, options: options)
                 }
                 try session.setActive(true)
-                let headphonePorts: [AVAudioSession.Port] = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .headphones]
-                let hasHeadphoneRoute = session.currentRoute.outputs.contains { headphonePorts.contains($0.portType) }
-                if !hasHeadphoneRoute, session.currentRoute.outputs.contains(where: { $0.portType == .carAudio }) {
-                    // In the same-device session CarAudio is our own virtual CarPlay receiver.
-                    // Feeding decoded audio back into that route leaves the physical speaker silent.
-                    // If headphones are already the active route, keep them instead of forcing
-                    // the iPhone speaker.
-                    if session.category != .playAndRecord {
-                        try session.setCategory(.playAndRecord, mode: .default, options: options.union([.defaultToSpeaker, .allowBluetoothA2DP]))
-                    }
-                    do {
-                        try session.overrideOutputAudioPort(.speaker)
-                        Self.hasSpeakerOverride = true
-                        onLog?(CWL("本机音频避开 CarPlay 路由，改用 iPhone 扬声器"))
-                    } catch {
-                        Self.deactivateSessionIfIdle()
-                        throw error
-                    }
+                do { try reconcileRoute(session) }
+                catch {
+                    Self.deactivateSessionIfIdle()
+                    throw error
                 }
                 #endif
                 let engine: AVAudioEngine
@@ -168,6 +189,10 @@ final class CarPlayAudio {
                     throw error
                 }
                 playing = true; Self.playingStreams += 1
+                #if os(iOS)
+                if microphone != nil { Self.duplexStreams += 1 }
+                observeRoute()
+                #endif
                 if let microphone {
                     microphone.onLog = onLog
                     DispatchQueue.main.async { microphone.start() }
@@ -253,6 +278,10 @@ final class CarPlayAudio {
     }
     private func stopOnQueue() {
         guard active else { return }; active = false
+        #if os(iOS)
+        if let routeObserver { NotificationCenter.default.removeObserver(routeObserver); self.routeObserver = nil }
+        if playing && microphone != nil { Self.duplexStreams -= 1 }
+        #endif
         if let microphone { DispatchQueue.main.async { microphone.stop() } }; microphone = nil
         data.stop(); control.stop(); player?.stop(); engine?.stop(); queuedFrames = 0
         if playing {

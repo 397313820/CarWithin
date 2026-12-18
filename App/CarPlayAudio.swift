@@ -117,19 +117,31 @@ final class CarPlayAudio {
                 retryPlaybackAt = now + 0.5
                 #if os(iOS)
                 let session = AVAudioSession.sharedInstance()
+                // Release a speaker override left by a previous stream so iOS can re-evaluate
+                // routes (for example AirPods that connected while CarPlay was running).
+                if Self.hasSpeakerOverride {
+                    try? session.overrideOutputAudioPort(.none)
+                    Self.hasSpeakerOverride = false
+                }
                 let needsDuplexCategory = microphone != nil || Self.hasSpeakerOverride
-                var options: AVAudioSession.CategoryOptions = needsDuplexCategory ? [.defaultToSpeaker] : []
+                // .allowBluetoothA2DP lets AirPods / Bluetooth headphones act as a media
+                // output; without it a .playAndRecord session can only route to the speaker.
+                var options: AVAudioSession.CategoryOptions = needsDuplexCategory ? [.defaultToSpeaker, .allowBluetoothA2DP] : []
                 if BackgroundKeepAlive.holdsAudioSession { options.insert(.mixWithOthers) }
                 let category: AVAudioSession.Category = needsDuplexCategory ? .playAndRecord : .playback
                 if session.category != category || session.mode != .default || session.categoryOptions != options {
                     try session.setCategory(category, mode: .default, options: options)
                 }
                 try session.setActive(true)
-                if session.currentRoute.outputs.contains(where: { $0.portType == .carAudio }) {
+                let headphonePorts: [AVAudioSession.Port] = [.bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .headphones]
+                let hasHeadphoneRoute = session.currentRoute.outputs.contains { headphonePorts.contains($0.portType) }
+                if !hasHeadphoneRoute, session.currentRoute.outputs.contains(where: { $0.portType == .carAudio }) {
                     // In the same-device session CarAudio is our own virtual CarPlay receiver.
                     // Feeding decoded audio back into that route leaves the physical speaker silent.
+                    // If headphones are already the active route, keep them instead of forcing
+                    // the iPhone speaker.
                     if session.category != .playAndRecord {
-                        try session.setCategory(.playAndRecord, mode: .default, options: options.union(.defaultToSpeaker))
+                        try session.setCategory(.playAndRecord, mode: .default, options: options.union([.defaultToSpeaker, .allowBluetoothA2DP]))
                     }
                     do {
                         try session.overrideOutputAudioPort(.speaker)

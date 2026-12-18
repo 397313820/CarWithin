@@ -42,7 +42,6 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
-            PRODUCT_BUNDLE_IDENTIFIER="${{ inputs.bundle_id }}" \
             -derivedDataPath build/source \
             build 2>&1 | tee build.log
           find build/source/Build/Products -maxdepth 2 -name "*.app" -type d

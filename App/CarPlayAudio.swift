@@ -78,6 +78,22 @@ final class CarPlayAudio {
     // Audio decoding never blocks the video/RTSP queue. All streams share this queue.
     private static var playingStreams = 0
     #if os(iOS)
+    private static let levelKey = "CarWithin.localPlaybackLevel"
+    private static let localPlayers = NSHashTable<AVAudioPlayerNode>.weakObjects()
+
+    static var playbackLevel: Float {
+        get {
+            let stored = UserDefaults.standard.object(forKey: levelKey) as? NSNumber
+            return max(0, min(1, stored?.floatValue ?? 1))
+        }
+        set {
+            let level = max(0, min(1, newValue))
+            UserDefaults.standard.set(level, forKey: levelKey)
+            renderQueue.async {
+                for node in localPlayers.allObjects { node.volume = level * level }
+            }
+        }
+    }
     private static var hasSpeakerOverride = false
     private static var duplexStreams = 0
     private var routeObserver: NSObjectProtocol?
@@ -182,6 +198,13 @@ final class CarPlayAudio {
                     engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: output)
                     self.engine = engine; self.player = player
                 }
+                #if os(iOS)
+                if let node = self.player {
+                    let level = Self.playbackLevel
+                    node.volume = level * level
+                    Self.localPlayers.add(node)
+                }
+                #endif
                 do { try engine.start() } catch {
                     #if os(iOS)
                     Self.deactivateSessionIfIdle()
@@ -279,6 +302,7 @@ final class CarPlayAudio {
     private func stopOnQueue() {
         guard active else { return }; active = false
         #if os(iOS)
+        if let node = player { Self.localPlayers.remove(node) }
         if let routeObserver { NotificationCenter.default.removeObserver(routeObserver); self.routeObserver = nil }
         if playing && microphone != nil { Self.duplexStreams -= 1 }
         #endif

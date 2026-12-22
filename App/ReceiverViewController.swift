@@ -602,6 +602,111 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
     override var prefersHomeIndicatorAutoHidden: Bool { fullscreenContainer != nil }
     private var displayedVideo = false
     private var identity: AccessoryIdentity?
+    private let homeModel = HondaHomeModel()
+    private var homeHost: UIHostingController<HondaHome>?
+    private var homeTimer: Timer?
+    private weak var classicScroll: UIScrollView?
+
+    private func installHondaHome() {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        homeModel.send = { [weak self] action in self?.performHondaAction(action) }
+        let host = UIHostingController(rootView: HondaHome(model: homeModel))
+        homeHost = host
+        addChild(host)
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        host.view.overrideUserInterfaceStyle = .light
+        view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        host.didMove(toParent: self)
+        navigationItem.leftBarButtonItem = UIBarButtonItem(title: "本田首页", style: .plain, target: self, action: #selector(returnToHonda))
+        setHondaVisible(!UserDefaults.standard.bool(forKey: "HondaClassicHome"))
+    }
+
+    @objc private func returnToHonda() { setHondaVisible(true) }
+
+    private func setHondaVisible(_ visible: Bool) {
+        guard let host = homeHost else { return }
+        UserDefaults.standard.set(!visible, forKey: "HondaClassicHome")
+        host.view.isHidden = !visible
+        classicScroll?.accessibilityElementsHidden = visible
+        navigationController?.setNavigationBarHidden(visible, animated: false)
+        homeTimer?.invalidate()
+        if visible {
+            refreshHonda()
+            homeTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] tick in
+                guard let self else { tick.invalidate(); return }
+                if UIApplication.shared.applicationState == .active, self.presentedViewController == nil,
+                   self.fullscreenContainer == nil { self.refreshHonda() }
+            }
+        }
+    }
+
+    private func refreshHonda() {
+        var value = HondaHomeState()
+        let honda = outputMode == .sundiroNS125LA
+        value.vehicle = honda ? "小绿 · NS125LA" : headUnitOutput.selectedTitle
+        value.active = running
+        value.waiting = waitingForNetwork
+        value.keep = keepAliveSwitch.isOn
+        let stats = PxcConnection.hondaStats
+        value.connected = honda && running && stats?.closed == false && (stats?.sent?.timeIntervalSinceNow ?? -10) >= -5
+        if value.connected { value.network = "正在发帧" }
+        else if !honda { value.network = "其他档位" }
+        else if ReceiverConfiguration.wifiIPv4Address() == nil { value.network = "未连接" }
+        else { value.network = "待确认" }
+        value.audio = AVAudioSession.sharedInstance().currentRoute.outputs.first?.portName ?? "暂无输出"
+        value.message = statusLabel.text ?? ""
+        if identity == nil { value.message = "尚未导入 MFi 身份 · 点此查看日志" }
+        if value != homeModel.state { homeModel.state = value }
+    }
+
+    private func performHondaAction(_ action: HondaHomeModel.Action) {
+        guard presentedViewController == nil else { return }
+        switch action {
+        case .classic: setHondaVisible(false)
+        case .power:
+            if running || waitingForNetwork || (startButton.isEnabled && identity != nil) {
+                toggleReceiver()
+            } else {
+                revealSettings()
+                settingsNavigation?.pushViewController(logPage(), animated: false)
+            }
+        case .display:
+            if displayedVideo { showFullscreen() }
+            else { revealSettings(output: true) }
+        case .settings: revealSettings()
+        case .output, .vehicle: revealSettings(output: true)
+        case .status, .audio, .log, .keep:
+            revealSettings()
+            let pageToShow: UIViewController
+            switch action {
+            case .status: pageToShow = hondaStatusPage()
+            case .audio: pageToShow = soundPage()
+            case .log: pageToShow = logPage()
+            default:
+                pageToShow = page("后台保活") { [unowned self] in
+                    let toggle = UISwitch()
+                    toggle.isOn = self.keepAliveSwitch.isOn
+                    toggle.addAction(UIAction { [weak self, weak toggle] _ in
+                        guard let self, let toggle else { return }
+                        self.keepAliveSwitch.isOn = toggle.isOn
+                        self.keepAliveChanged()
+                    }, for: .valueChanged)
+                    return [SettingsSection(footer: "锁屏前请在 iPhone 设置的 CarPlay 中允许锁定时使用。", [
+                        .control("锁屏与后台继续运行", icon: ("shield", .systemBlue), toggle)
+                    ])]
+                }
+            }
+            settingsNavigation?.pushViewController(pageToShow, animated: false)
+        }
+        refreshHonda()
+    }
+
     private var running = false
     private var checkingForUpdates = false
     private var updateCheckTask: Task<Void, Never>?
@@ -770,6 +875,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if homeHost?.view.isHidden == false { navigationController?.setNavigationBarHidden(true, animated: false) }
         if !running { modeChanged() }
         runPendingProjectionCommand()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
@@ -1112,6 +1218,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         let scroll = UIScrollView(); scroll.translatesAutoresizingMaskIntoConstraints = false
         scroll.keyboardDismissMode = .interactive
         scroll.panGestureRecognizer.require(toFail: videoSurface.touchOwnershipGestureRecognizer)
+        classicScroll = scroll
         view.addSubview(scroll); scroll.addSubview(stack)
         let preferredWidth = stack.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -48)
         preferredWidth.priority = UILayoutPriority(999)
@@ -1370,6 +1477,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         loadIdentity()
         loadWiFiPassword()
         modeChanged()
+        installHondaHome()
         #if targetEnvironment(macCatalyst)
         log(CWL("正在 Mac Catalyst 上运行原生 UIKit 接收端"))
         #elseif targetEnvironment(simulator)
@@ -1389,6 +1497,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
         }
     }
     deinit {
+        homeTimer?.invalidate()
         instrumentAutoStartTimer?.invalidate()
         wifiPathMonitor.cancel()
         networkStartupTask?.cancel()
@@ -1998,7 +2107,7 @@ final class ReceiverViewController: UIViewController, CLLocationManagerDelegate 
             container.removeFromSuperview()
             fullscreenContainer = nil
             restoreInlineVideoSurface()
-            navigationController?.setNavigationBarHidden(false, animated: false)
+            navigationController?.setNavigationBarHidden(homeHost?.view.isHidden == false, animated: false)
             setNeedsUpdateOfSupportedInterfaceOrientations()
             setNeedsStatusBarAppearanceUpdate()
             setNeedsUpdateOfHomeIndicatorAutoHidden()
@@ -3154,7 +3263,8 @@ extension ReceiverViewController {
         let previousOutput = defaults.object(forKey: "headUnitOutput") as? Int
         let legacyOutput: HeadUnitOutput = defaults.bool(forKey: "carLifeEnabled") ? .carLife : .browser
         let migratedOutput = previousOutput.map { $0 == 1 ? HeadUnitOutput.carLife : .browser } ?? legacyOutput
-        let restoredOutput = savedOutput.flatMap(HeadUnitOutput.init(rawValue:)) ?? migratedOutput
+        let firstPhoneSetup = previousOutput == nil && !defaults.bool(forKey: "carLifeEnabled") && UIDevice.current.userInterfaceIdiom == .phone
+        let restoredOutput = savedOutput.flatMap(HeadUnitOutput.init(rawValue:)) ?? (firstPhoneSetup ? HeadUnitOutput.sundiroNS125LA : migratedOutput)
         // Retired output IDs stay reserved so existing preferences cannot select a different vehicle.
         headUnitOutput.selectedSegmentIndex = HeadUnitOutput.menuOrder.firstIndex(of: restoredOutput) ?? HeadUnitOutput.browser.menuIndex
         if let id = defaults.string(forKey: "importedVehiclePresetID"),
@@ -3730,6 +3840,7 @@ extension ReceiverViewController {
             return [
                 SettingsSection(CWL("连接与输出"), connection),
                 SettingsSection("CarPlay", [
+                    .page("NS125LA 车况", icon: ("gauge", .systemBlue)) { [unowned self] in self.hondaStatusPage() },
                     .page(CWL("画面"), icon: ("rectangle.on.rectangle", .systemGreen), detail: { [unowned self] in
                         if self.outputMode.isZXMoto { return "800×400 · H.264 · 30 FPS" }
                         if self.outputMode.zeehoProfile.map({ $0 != .zeeho62 }) == true || (self.outputMode.motorcycleProfile != nil && self.outputMode.motorcycleProfile?.transport != .thinkerRide) { return "跟随仪表上报尺寸" }
@@ -3979,6 +4090,61 @@ extension ReceiverViewController {
     }
 
     // MARK: 声音 / 车辆
+
+    private func hondaStatusPage() -> SettingsPageController {
+        let clock = DateFormatter()
+        clock.dateFormat = "HH:mm:ss"
+        func stamp(_ time: Date?) -> String {
+            guard let time else { return "暂无记录" }
+            return clock.string(from: time) + " · " + String(max(0, Int(-time.timeIntervalSinceNow))) + " 秒前"
+        }
+        func live(_ name: String, _ value: @escaping () -> String) -> SettingsRow {
+            SettingsRow(title: name, detail: { value() }, kind: .info)
+        }
+        let controller = page("NS125LA 车况") { [weak self] in
+            guard let self else { return [] }
+            let vehicle = SettingsSection("车辆数据", footer: "未接入的项目请在新大洲本田 App 查看。手机定位无法代表车辆位置。", [
+                .info("剩余油量", "未接入"), .info("小电瓶电压", "未接入"),
+                .info("车辆远程位置", "未接入")
+            ])
+            let link = SettingsSection("仪表投屏", footer: "显示最近一次 NS125LA 会话。发帧时间记录手机写入视频的时刻，无法确认仪表是否已显示。", [
+                live("投屏会话") { [weak self] in
+                    guard let self else { return "—" }
+                    guard self.outputMode == .sundiroNS125LA else { return "未选择 NS125LA" }
+                    guard self.running else { return "未启动" }
+                    guard let info = PxcConnection.hondaStats else { return "等待仪表" }
+                    if info.closed { return "连接已结束" }
+                    guard let last = info.sent else { return "等待首帧" }
+                    return last.timeIntervalSinceNow < -5 ? "超过 5 秒未发帧" : "最近有发帧"
+                },
+                live("仪表请求画面") { stamp(PxcConnection.hondaStats?.pull) },
+                live("手机发出画面") { stamp(PxcConnection.hondaStats?.sent) },
+                live("累计发帧") { PxcConnection.hondaStats.map { String($0.count) } ?? "暂无记录" }
+            ])
+            let phone = SettingsSection("iPhone", footer: "本页每秒刷新。Wi-Fi 地址仅表示手机的网络状态。", [
+                live("Wi-Fi 地址") { ReceiverConfiguration.wifiIPv4Address() ?? "暂无 IPv4 地址" },
+                live("音频输出") { [weak self] in
+                    let name = self?.audioRouteDescription ?? ""
+                    return name.isEmpty ? "暂无输出" : name
+                },
+                live("后台保活音频") { [weak self] in
+                    guard let self, self.keepAlive.isRunning else { return "未运行" }
+                    return self.keepAlive.isAudioPlaying ? "播放中" : "已暂停"
+                }
+            ])
+            return [vehicle, link, phone]
+        }
+        var timer: Timer?
+        controller.onAppear = { [weak controller] in
+            timer?.invalidate()
+            timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak controller] tick in
+                guard let controller else { tick.invalidate(); return }
+                controller.refreshDetails()
+            }
+        }
+        controller.onLeave = { timer?.invalidate(); timer = nil }
+        return controller
+    }
 
     fileprivate func soundPage() -> SettingsPageController {
         page(CWL("声音")) { [unowned self] in

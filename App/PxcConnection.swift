@@ -113,6 +113,27 @@ final class PxcConnection: @unchecked Sendable {
     private var negotiated = MediaSize(width: 800, height: 384, fps: 30)
     private var framesSent = 0
 
+    // Keep the most recent session in memory so a stopped stream can be diagnosed.
+    struct HondaStats {
+        let id: UUID
+        var closed = false
+        var pull: Date?
+        var sent: Date?
+        var count = 0
+    }
+    private let hondaID = UUID()
+    private static let statsLock = NSLock()
+    private static var lastHonda: HondaStats?
+    static var hondaStats: HondaStats? { statsLock.withLock { lastHonda } }
+    private func updateHonda(_ update: (inout HondaStats) -> Void) {
+        guard variant == .ns125la, packageOverride == nil else { return }
+        Self.statsLock.withLock {
+            guard var stats = Self.lastHonda, stats.id == hondaID, !stats.closed else { return }
+            update(&stats)
+            Self.lastHonda = stats
+        }
+    }
+
     init(localIP: String, targetIP: String, phone: TailingPhoneInfo, dashboard: String,
          identityProvider: @escaping () throws -> TailingIdentity = TailingIdentity.load,
          discoversEasyConn: Bool = false,
@@ -232,6 +253,9 @@ final class PxcConnection: @unchecked Sendable {
     }
 
     func start() throws {
+        if variant == .ns125la, packageOverride == nil {
+            Self.statsLock.withLock { Self.lastHonda = HondaStats(id: hondaID) }
+        }
         #if canImport(OpenCfMotoCore)
         if let legacy { try legacy.start(); return }
         #endif
@@ -837,6 +861,7 @@ final class PxcConnection: @unchecked Sendable {
                 condition.unlock()
                 throw TailingError.protocolFailure("无极 250RR 拉帧请求积压")
             }
+            updateHonda { $0.pull = Date() }
             pendingFrameRequests = variant.respondsToEveryPull ? pendingFrameRequests + 1 : 1
             condition.broadcast()
             condition.unlock()
@@ -901,6 +926,7 @@ final class PxcConnection: @unchecked Sendable {
         condition.lock()
         let sentCount = framesSent + 1
         framesSent = sentCount
+        updateHonda { $0.sent = Date(); $0.count = sentCount }
         condition.unlock()
         if sentCount <= 3 {
             let head = accessUnit.prefix(8).map { String(format: "%02x", $0) }.joined(separator: " ")
@@ -1026,6 +1052,7 @@ final class PxcConnection: @unchecked Sendable {
         condition.lock()
         if closed { condition.unlock(); return }
         closed = true
+        updateHonda { $0.closed = true }
         p2cChannel = nil
         vogeControlSocket = nil
         vogeMediaSocket = nil

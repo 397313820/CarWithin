@@ -25,6 +25,7 @@ final class BackgroundKeepAlive {
     private var watchdog: Timer?
     private var restarts = 0
     private(set) var isRunning = false
+    var isAudioPlaying: Bool { player?.isPlaying == true }
     var onLog: ((String) -> Void)?
 
     private static let lock = NSLock()
